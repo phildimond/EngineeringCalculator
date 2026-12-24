@@ -1,0 +1,151 @@
+# Engineering Calculator
+
+A desktop calculator for electronics and engineering work. Type a whole formula using SI prefixes,
+edit it until it's right, then press `=`.
+
+> **Written by Claude**, Anthropic's AI, with minor directional inputs from its fleshbag, Phil.
+> All the code, tests and documentation here, including this sentence, are Claude's. The fleshbag
+> decided what it should do, used it every day, and said when it was wrong.
+
+![The calculator, showing a result of 2m, a memory of 6000 and four calculations in the history](docs/screenshot.png)
+
+- **Whole formulas**, with brackets and the usual order of operations (BODMAS)
+- **SI prefixes** as you'd write them: `4.7k`, `100n`, `22p`
+- **Scientific and engineering notation**, for entry and for results
+- **History** of the last 25 calculations, to copy from and reuse
+- **Memory**, always visible under the result
+
+## Install (Linux)
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The first build
+downloads the app's libraries from nuget.org.
+
+From a copy of this repository:
+
+```bash
+./install.sh
+```
+
+This builds the calculator, installs it for the current user in
+`~/.local/share/EngineeringCalculator`, and adds **Engineering Calculator** to the application menu
+under Utilities. Close the calculator and run it again to update.
+
+To remove it:
+
+```bash
+./install.sh --uninstall
+```
+
+To run it without installing:
+
+```bash
+dotnet run --project src/EngineeringCalculator
+```
+
+It is developed and used on Kubuntu (KDE Plasma). There is no Windows or macOS release yet.
+
+## Manual
+
+### Entering a formula
+
+Use the buttons or the keyboard. Nothing is worked out until you press `=` or Enter, and until then
+you can edit any part of the formula: click in it or use the arrow keys to move the cursor, then type
+or delete.
+
+| To work out | Type | Result |
+|---|---|---|
+| 10k and 15k in parallel | `1/(1/10k+1/15k)` | 6000 |
+| Current through 3.5k with 7 V across it | `(12-5)/3.5k` | 0.002 (press ENG for 2m) |
+| Cutoff frequency of 10k and 100n | `1/(2*3.14159*10k*100n)` | 159.155077524438 |
+| Two resistors in series | `(4.7+2.2)k` | 6900 |
+
+- Brackets still open when you press `=` are closed for you.
+- `2(3+4)` means 2 × (3 + 4).
+- **±** changes the sign of the number at the cursor.
+- **CE** deletes the number at the cursor; **C** clears the whole formula.
+- If there's a mistake, the calculator says what's wrong and moves the cursor to it.
+
+After `=`:
+
+- a number starts a new formula
+- an operator carries on from the result
+- Backspace goes back to editing the formula
+
+### SI prefixes
+
+| p | n | µ | m | k | M |
+|---|---|---|---|---|---|
+| 10⁻¹² | 10⁻⁹ | 10⁻⁶ | 10⁻³ | 10³ | 10⁶ |
+
+Upper and lower case matter: `m` is milli and `M` is mega. Type `u` for µ.
+
+A prefix after a bracket multiplies the whole bracket, so `(4.7+2.2)k` is 6900. To divide by 3.3 kΩ,
+put the prefix on the resistor: `5/3.3k`, not `(5/3.3)k`.
+
+After `=`, a prefix button shows the result in that unit. **ENG** picks a suitable prefix for you;
+press it again to switch back.
+
+### Scientific notation
+
+**×10ˣ** (or `E`) enters an exponent: `1.5E3` is 1.5×10³. For a negative exponent, press **±**
+after it. After `=`, ×10ˣ switches the result to and from scientific notation.
+
+### Memory
+
+| Button | What it does |
+|---|---|
+| **M+** | Works out the formula and adds the result to the memory |
+| **M−** | Works out the formula and subtracts the result from the memory |
+| **MR** | Puts the memory into the formula at the cursor, replacing any number there |
+| **MC** | Clears the memory |
+
+C and CE leave the memory alone. It isn't kept when you close the calculator.
+
+### History
+
+Every calculation goes into the history, newest first. To reuse one, select it, press Ctrl+C, then
+Ctrl+V to put it into the formula. Only the history's own **Clear** button empties it, and it isn't
+kept when you close the calculator.
+
+### Keyboard
+
+| Key | Action |
+|---|---|
+| `0`–`9`, `.` or `,` | Number |
+| `+` `-` `*` or `x`, `/` | Operators |
+| `(` `)` | Brackets |
+| `p` `n` `u` `m` `k` `M` | SI prefixes |
+| `E` | ×10ˣ |
+| Enter or `=` | Work out the formula |
+| Backspace / Delete | Delete before / after the cursor |
+| Esc | Clear the formula (C) |
+| ← → Home End | Move the cursor |
+| Ctrl+C | Copy the result, the formula being edited, or the text selected in the history |
+| Ctrl+V | Paste into the formula |
+
+### The window
+
+Drag the divider to share the space between the history and the calculator. Dragging the window's left
+edge resizes the history, and dragging its right edge resizes the calculator. The size is remembered in
+`~/.config/EngineeringCalculator/window.conf`; delete that file to go back to the default.
+
+## Accuracy
+
+Calculations use double-precision floating point and show up to 15 significant digits.
+
+## Development
+
+It's written in C# with [Avalonia](https://avaloniaui.net/).
+
+```bash
+dotnet build
+dotnet test
+```
+
+[CLAUDE.md](CLAUDE.md) describes the architecture, the design decisions and how to test changes. It's
+written for [Claude Code](https://claude.com/claude-code), which wrote this calculator and reads the file
+automatically, but it's just as useful to a person.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,226 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EngineeringCalculator.ViewModels"
+        xmlns:m="using:EngineeringCalculator.Models"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="575" d:DesignHeight="660"
+        x:Class="EngineeringCalculator.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/calculator.ico"
+        Title="Engineering Calculator"
+        Width="575" Height="660"
+        MinWidth="385" MinHeight="430">
+
+    <Design.DataContext>
+        <vm:MainViewModel />
+    </Design.DataContext>
+
+    <Window.Styles>
+        <!-- Buttons aren't focusable so Enter/keys go to the calculator, not the last-clicked button. -->
+        <Style Selector="Grid#Keypad > Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="UniformGrid#PrefixPad > Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Padding" Value="0,6" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="UniformGrid#MemoryPad > Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="Grid#Keypad > Button.digit">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Grid#Keypad > Button.op">
+            <Setter Property="FontSize" Value="22" />
+        </Style>
+        <!-- The formula box looks like part of the display, not an input field. -->
+        <Style Selector="TextBox.formula">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,2" />
+        </Style>
+        <Style Selector="TextBox.formula:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="TextBox.formula:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <!-- After "=": no caret, and the formula is dimmed under the result. -->
+        <Style Selector="TextBox.formula.result">
+            <Setter Property="CaretBrush" Value="Transparent" />
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+        <!-- History: selectable and copyable, but read-only and with no caret. -->
+        <Style Selector="TextBox#HistoryBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CaretBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="TextBox#HistoryBox:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="TextBox#HistoryBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="#C42B1C" />
+        </Style>
+    </Window.Styles>
+
+    <!-- The display spans the whole width, for long formulas. Below it: history | splitter |
+         calculator. The calculator column has a fixed width that MainWindow.axaml.cs adjusts
+         as the window is resized; the history takes the rest. -->
+    <Grid x:Name="Columns" RowDefinitions="Auto,*">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="120" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="340" MinWidth="260" />
+        </Grid.ColumnDefinitions>
+
+            <!-- Display: the formula being edited (click to move the cursor), and the result -->
+            <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Margin="16,16,16,8" Spacing="2">
+                <TextBox x:Name="FormulaBox"
+                         Classes="formula"
+                         Classes.result="{Binding !IsEditing}"
+                         Text="{Binding Formula}"
+                         CaretIndex="{Binding CaretIndex, Mode=TwoWay}"
+                         TextWrapping="Wrap"
+                         TextAlignment="Right"
+                         FontSize="22"
+                         MinHeight="34"
+                         MaxHeight="96"
+                         IsUndoEnabled="False"
+                         ContextFlyout="{x:Null}" />
+                <Viewbox HorizontalAlignment="Right" StretchDirection="DownOnly" Height="56">
+                    <TextBlock Text="{Binding Display}"
+                               Classes.error="{Binding HasError}"
+                               FontSize="44"
+                               FontWeight="SemiBold" />
+                </Viewbox>
+                <!-- The memory, in small type; blank (but keeping its space) when clear. -->
+                <TextBlock Text="{Binding MemoryText}"
+                           HorizontalAlignment="Right"
+                           TextTrimming="CharacterEllipsis"
+                           FontSize="14"
+                           Height="19"
+                           Opacity="0.6"
+                           ToolTip.Tip="Memory. M+ and M− add the result to it; MR enters it; MC clears it." />
+            </StackPanel>
+
+        <!-- History: only "=" adds to it, and only its own Clear button empties it. -->
+        <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,*" Margin="8">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,4,4">
+                <TextBlock Text="History" FontSize="16" Opacity="0.6" VerticalAlignment="Center"
+                           ToolTip.Tip="Select text and press Ctrl+C to copy it, then Ctrl+V in the calculator to reuse it." />
+                <Button Grid.Column="1" Content="Clear" Focusable="False"
+                        Command="{Binding ClearHistoryCommand}" IsEnabled="{Binding HasHistory}"
+                        ToolTip.Tip="Clear the history. The calculator's C and CE don't touch it." />
+            </Grid>
+            <TextBox x:Name="HistoryBox" Grid.Row="1"
+                     Text="{Binding HistoryText, Mode=OneWay}"
+                     IsReadOnly="True"
+                     IsUndoEnabled="False"
+                     TextWrapping="Wrap"
+                     TextAlignment="Right"
+                     VerticalContentAlignment="Top"
+                     AcceptsReturn="True"
+                     FontSize="15"
+                     PlaceholderText="No calculations yet" />
+        </Grid>
+
+        <GridSplitter x:Name="Splitter" Grid.Row="1" Grid.Column="1" Width="5"
+                      ResizeDirection="Columns" Background="#20808080"
+                      Focusable="False" />
+
+        <!-- Calculator -->
+        <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,Auto,*" Margin="8">
+
+            <!-- Memory. C and CE don't touch it. -->
+            <UniformGrid x:Name="MemoryPad" Grid.Row="0" Rows="1" Columns="4" Margin="0,0,0,4">
+                <Button Content="MC" Command="{Binding MemoryClearCommand}" IsEnabled="{Binding HasMemory}"
+                        ToolTip.Tip="Clear the memory" />
+                <Button Content="MR" Command="{Binding MemoryRecallCommand}" IsEnabled="{Binding HasMemory}"
+                        ToolTip.Tip="Enter the memory at the cursor (replaces the number there). After =, starts a new formula with it." />
+                <Button Content="M+" Command="{Binding MemoryAddCommand}"
+                        ToolTip.Tip="Work out the formula (as = does) and add the result to the memory" />
+                <Button Content="M−" Command="{Binding MemorySubtractCommand}"
+                        ToolTip.Tip="Work out the formula (as = does) and subtract the result from the memory" />
+            </UniformGrid>
+
+            <!-- SI prefixes (type p n u m k M) and engineering-notation conversion -->
+            <UniformGrid x:Name="PrefixPad" Grid.Row="1" Rows="1" Columns="7" Margin="0,0,0,4">
+                <Button Content="p" Command="{Binding PrefixCommand}" CommandParameter="p" ToolTip.Tip="pico, ×10⁻¹² (p). After =, shows the result in this unit." />
+                <Button Content="n" Command="{Binding PrefixCommand}" CommandParameter="n" ToolTip.Tip="nano, ×10⁻⁹ (n). After =, shows the result in this unit." />
+                <Button Content="µ" Command="{Binding PrefixCommand}" CommandParameter="µ" ToolTip.Tip="micro, ×10⁻⁶ (u). After =, shows the result in this unit." />
+                <Button Content="m" Command="{Binding PrefixCommand}" CommandParameter="m" ToolTip.Tip="milli, ×10⁻³ (m). After =, shows the result in this unit." />
+                <Button Content="k" Command="{Binding PrefixCommand}" CommandParameter="k" ToolTip.Tip="kilo, ×10³ (k). After =, shows the result in this unit." />
+                <Button Content="M" Command="{Binding PrefixCommand}" CommandParameter="M" ToolTip.Tip="mega, ×10⁶ (M). After =, shows the result in this unit." />
+                <Button Content="ENG" FontSize="14" Command="{Binding EngineeringCommand}"
+                        ToolTip.Tip="Show the result, or the number at the cursor, with an SI prefix (e.g. 100p). Press again to switch back." />
+            </UniformGrid>
+
+            <!-- Keypad -->
+            <Grid x:Name="Keypad" Grid.Row="2"
+                  RowDefinitions="*,*,*,*,*,*"
+                  ColumnDefinitions="*,*,*,*">
+
+                <Button Grid.Row="0" Grid.Column="0" Content="CE" Command="{Binding ClearEntryCommand}" ToolTip.Tip="Clear the number at the cursor (CE)" />
+                <Button Grid.Row="0" Grid.Column="1" Content="C" Command="{Binding ClearCommand}" ToolTip.Tip="Clear all (Esc)" />
+                <Button Grid.Row="0" Grid.Column="2" Content="⌫" Command="{Binding BackspaceCommand}" ToolTip.Tip="Delete before the cursor (Backspace). Delete key deletes after it. After =, edits the formula again." />
+                <Button Grid.Row="0" Grid.Column="3" Content="÷" Classes="op"
+                        Command="{Binding OperatorCommand}" CommandParameter="{x:Static m:Operation.Divide}" />
+
+                <Button Grid.Row="1" Grid.Column="0" Content="7" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="7" />
+                <Button Grid.Row="1" Grid.Column="1" Content="8" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="8" />
+                <Button Grid.Row="1" Grid.Column="2" Content="9" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="9" />
+                <Button Grid.Row="1" Grid.Column="3" Content="×" Classes="op"
+                        Command="{Binding OperatorCommand}" CommandParameter="{x:Static m:Operation.Multiply}" />
+
+                <Button Grid.Row="2" Grid.Column="0" Content="4" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="4" />
+                <Button Grid.Row="2" Grid.Column="1" Content="5" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="5" />
+                <Button Grid.Row="2" Grid.Column="2" Content="6" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="6" />
+                <Button Grid.Row="2" Grid.Column="3" Content="−" Classes="op"
+                        Command="{Binding OperatorCommand}" CommandParameter="{x:Static m:Operation.Subtract}" />
+
+                <Button Grid.Row="3" Grid.Column="0" Content="1" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="1" />
+                <Button Grid.Row="3" Grid.Column="1" Content="2" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="2" />
+                <Button Grid.Row="3" Grid.Column="2" Content="3" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="3" />
+                <Button Grid.Row="3" Grid.Column="3" Content="+" Classes="op"
+                        Command="{Binding OperatorCommand}" CommandParameter="{x:Static m:Operation.Add}" />
+
+                <Button Grid.Row="4" Grid.Column="0" Content="±" Command="{Binding ToggleSignCommand}" ToolTip.Tip="Negate the number at the cursor, or its exponent" />
+                <Button Grid.Row="4" Grid.Column="1" Content="0" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="0" />
+                <Button Grid.Row="4" Grid.Column="2" Content="." Command="{Binding DecimalPointCommand}" />
+                <Button Grid.Row="4" Grid.Column="3" Content="×10ˣ" Command="{Binding ExponentCommand}"
+                        ToolTip.Tip="Enter an exponent for scientific notation (E); ± then negates the exponent. After =, switches the result to and from scientific notation." />
+
+                <Button Grid.Row="5" Grid.Column="0" Content="(" Command="{Binding OpenBracketCommand}" ToolTip.Tip="Open bracket. After a number, multiplies: 2(3+4) = 14." />
+                <Button Grid.Row="5" Grid.Column="1" Content=")" Command="{Binding CloseBracketCommand}" ToolTip.Tip="Close bracket. A prefix after it scales the bracket: (4.7+2.2)k." />
+                <Button Grid.Row="5" Grid.Column="2" Grid.ColumnSpan="2" Content="=" Classes="accent op"
+                        Command="{Binding EvaluateCommand}" ToolTip.Tip="Evaluate the formula (Enter). Closes any open brackets." />
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

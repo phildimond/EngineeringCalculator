@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+
+  <!-- Body -->
+  <rect x="36" y="12" width="184" height="232" rx="26" fill="#34404f"/>
+  <rect x="36" y="12" width="184" height="232" rx="26" fill="none" stroke="#151a21" stroke-width="4"/>
+
+  <!-- Display -->
+  <rect x="56" y="32" width="144" height="52" rx="8" fill="#bfe3b8"/>
+  <rect x="146" y="46" width="38" height="24" rx="3" fill="#2f4a2c"/>
+  <rect x="102" y="46" width="38" height="24" rx="3" fill="#2f4a2c" opacity="0.85"/>
+
+  <!-- Keys: 4 x 4, operator column in orange -->
+  <g fill="#e6e9ee">
+    <rect x="56"  y="100" width="30" height="30" rx="6"/>
+    <rect x="94"  y="100" width="30" height="30" rx="6"/>
+    <rect x="132" y="100" width="30" height="30" rx="6"/>
+
+    <rect x="56"  y="138" width="30" height="30" rx="6"/>
+    <rect x="94"  y="138" width="30" height="30" rx="6"/>
+    <rect x="132" y="138" width="30" height="30" rx="6"/>
+
+    <rect x="56"  y="176" width="30" height="30" rx="6"/>
+    <rect x="94"  y="176" width="30" height="30" rx="6"/>
+    <rect x="132" y="176" width="30" height="30" rx="6"/>
+
+    <rect x="56"  y="214" width="68" height="16" rx="6"/>
+    <rect x="132" y="214" width="30" height="16" rx="6"/>
+  </g>
+  <g fill="#f29d38">
+    <rect x="170" y="100" width="30" height="30" rx="6"/>
+    <rect x="170" y="138" width="30" height="30" rx="6"/>
+    <rect x="170" y="176" width="30" height="54" rx="6"/>
+  </g>
+
+  <!-- Operator symbols: +, −, = -->
+  <g fill="#ffffff">
+    <rect x="177" y="112" width="16" height="6" rx="2"/>
+    <rect x="182" y="107" width="6"  height="16" rx="2"/>
+    <rect x="177" y="150" width="16" height="6" rx="2"/>
+    <rect x="177" y="195" width="16" height="5" rx="2"/>
+    <rect x="177" y="205" width="16" height="5" rx="2"/>
+  </g>
+</svg>
