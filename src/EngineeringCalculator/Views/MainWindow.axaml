@@ -75,9 +75,14 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CaretBrush" Value="Transparent" />
         </Style>
-        <!-- The scrollbar floats over the text, so leave room for it on the right. -->
+        <!-- A small gap between the text and its scrollbar. -->
         <Style Selector="TextBox#HistoryBox /template/ TextPresenter#PART_TextPresenter">
-            <Setter Property="Margin" Value="0,0,16,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+        <!-- The theme keeps the thumb thin however wide the bar is, so widen it too. -->
+        <Style Selector="TextBox#HistoryBox /template/ ScrollViewer /template/ ScrollBar:vertical /template/ Thumb">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="MinWidth" Value="12" />
         </Style>
         <Style Selector="TextBox#HistoryBox:pointerover /template/ Border#PART_BorderElement">
             <Setter Property="Background" Value="Transparent" />
@@ -143,6 +148,7 @@
                         ToolTip.Tip="Clear the history. The calculator's C and CE don't touch it." />
             </Grid>
             <TextBox x:Name="HistoryBox" Grid.Row="1"
+                     ScrollViewer.AllowAutoHide="False"
                      Text="{Binding HistoryText, Mode=OneWay}"
                      IsReadOnly="True"
                      IsUndoEnabled="False"
@@ -151,7 +157,12 @@
                      VerticalContentAlignment="Top"
                      AcceptsReturn="True"
                      FontSize="15"
-                     PlaceholderText="No calculations yet" />
+                     PlaceholderText="No calculations yet">
+                <!-- A wide scrollbar, easy to grab. -->
+                <TextBox.Resources>
+                    <x:Double x:Key="ScrollBarSize">24</x:Double>
+                </TextBox.Resources>
+            </TextBox>
         </Grid>
 
         <GridSplitter x:Name="Splitter" Grid.Row="1" Grid.Column="1" Width="5"
