@@ -5,6 +5,7 @@
 //   dotnet run --project tools/UiCheck -- <output-dir>          history, clipboard, edge-resize checks
 //   dotnet run --project tools/UiCheck -- <output-dir> memory   memory buttons and line
 //   dotnet run --project tools/UiCheck -- <output-dir> size     window size kept between runs
+//   dotnet run --project tools/UiCheck -- <output-dir> scroll   history text clear of its scrollbar
 //   dotnet run --project tools/UiCheck -- docs readme           retakes docs/screenshot.png
 //
 // Each run prints "ok"/"FAIL" lines and ends with "ALL OK" or "<n> FAILED". The window-size
@@ -113,6 +114,25 @@ if (args.Length > 1 && args[1] == "readme")
     Console.WriteLine($"{history.Text}\n\nshown: {vm.Display}, memory: {vm.MemoryText}");
     Shot("screenshot.png");
     File.Delete(settingsFile);
+    return;
+}
+
+if (args.Length > 1 && args[1] == "scroll")
+{
+    // A full history, so its scrollbar shows: the text must stay clear of it.
+    for (int i = 1; i <= 25; i++) Type($"{i}*1111=");
+    Shot("scroll.png");
+    var bar = history.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+        .Single(b => b.Orientation == Avalonia.Layout.Orientation.Vertical);
+    var text = history.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single();
+    var textRight = text.TranslatePoint(new Point(text.Bounds.Width, 0), history)!.Value.X;
+    var barLeft = bar.TranslatePoint(default, history)!.Value.X;
+    Ok("history scrolls", bar.IsVisible && bar.Maximum > 0);
+    Ok("text clear of the scrollbar", textRight <= barLeft + 0.5, $"text ends {textRight}, bar starts {barLeft}");
+    w.MouseMove(bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height / 2), w)!.Value);
+    Thread.Sleep(800); Pump();
+    Shot("scroll-hover.png");
+    Console.WriteLine(fails == 0 ? "ALL OK" : $"{fails} FAILED");
     return;
 }
 

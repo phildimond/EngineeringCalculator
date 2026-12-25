@@ -75,6 +75,10 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CaretBrush" Value="Transparent" />
         </Style>
+        <!-- The scrollbar floats over the text, so leave room for it on the right. -->
+        <Style Selector="TextBox#HistoryBox /template/ TextPresenter#PART_TextPresenter">
+            <Setter Property="Margin" Value="0,0,16,0" />
+        </Style>
         <Style Selector="TextBox#HistoryBox:pointerover /template/ Border#PART_BorderElement">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
