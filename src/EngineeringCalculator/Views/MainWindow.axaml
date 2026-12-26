@@ -16,6 +16,20 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
+    <!-- The memory box's border: black on the light theme, white on the dark one. -->
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="MemoryBorderBrush" Color="Black" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="MemoryBorderBrush" Color="White" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
     <Window.Styles>
         <!-- Buttons aren't focusable so Enter/keys go to the calculator, not the last-clicked button. -->
         <Style Selector="Grid#Keypad > Button">
@@ -128,14 +142,21 @@
                                FontSize="44"
                                FontWeight="SemiBold" />
                 </Viewbox>
-                <!-- The memory, in small type; blank (but keeping its space) when clear. -->
-                <TextBlock Text="{Binding MemoryText}"
-                           HorizontalAlignment="Right"
-                           TextTrimming="CharacterEllipsis"
-                           FontSize="14"
-                           Height="19"
-                           Opacity="0.6"
-                           ToolTip.Tip="Memory. M+ and M− add the result to it; MR enters it; MC clears it." />
+                <!-- The memory, in small type, in a box; hidden (but keeping its space) when clear. -->
+                <Panel Height="25" Margin="0,6,0,0">
+                    <Border HorizontalAlignment="Right"
+                            BorderBrush="{DynamicResource MemoryBorderBrush}"
+                            BorderThickness="1"
+                            Padding="6,2"
+                            IsVisible="{Binding HasMemory}"
+                            ToolTip.Tip="Memory. M+ and M− add the result to it; MR enters it; MC clears it.">
+                        <TextBlock Text="{Binding MemoryText}"
+                                   TextTrimming="CharacterEllipsis"
+                                   FontSize="14"
+                                   Height="19"
+                                   Opacity="0.6" />
+                    </Border>
+                </Panel>
             </StackPanel>
 
         <!-- History: only "=" adds to it, and only its own Clear button empties it. -->

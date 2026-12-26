@@ -62,7 +62,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool HasError { get; set; }
 
-    /// <summary>The memory line under the result, e.g. "M  4700"; empty when the memory is clear.</summary>
+    /// <summary>The memory line under the result, e.g. "Mem= 4700"; empty when the memory is clear.</summary>
     [ObservableProperty]
     public partial string MemoryText { get; set; } = string.Empty;
 
@@ -160,7 +160,7 @@ public partial class MainViewModel : ViewModelBase
             Display = _engine.Display;
             IsEditing = _engine.IsEditing;
             HasError = _engine.HasError;
-            MemoryText = _engine.Memory is null ? string.Empty : "M  " + _engine.MemoryDisplay;
+            MemoryText = _engine.Memory is null ? string.Empty : "Mem= " + _engine.MemoryDisplay;
             HasMemory = _engine.Memory is not null;
         }
         finally
