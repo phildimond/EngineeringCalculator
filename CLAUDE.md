@@ -67,6 +67,8 @@ Close a running installed copy before `./install.sh` replaces it:
 - **All typing is routed by the window.** The formula `TextBox` never edits its own text:
   - Tunnel handlers for TextInput and KeyDown mark every key handled and call commands.
   - Buttons are `Focusable="False"`, and clicking one refocuses the formula box.
+  - Restoring from minimized refocuses the formula box (`OnPropertyChanged` detects the
+    Minimized → Normal/Maximized transition and posts `FormulaBox.Focus()`).
   - Cut, undo and the other built-in TextBox shortcuts are blocked on purpose.
 
 ## Decided behaviour (keep it)

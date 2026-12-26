@@ -311,6 +311,11 @@ public partial class MainWindow : Window
 
         var state = WindowState;
         var enlargedChanged = IsEnlarged(state) != IsEnlarged(_lastState);
+
+        // When restoring from minimized, put focus back on the formula box.
+        if (_lastState == WindowState.Minimized && state != WindowState.Minimized)
+            Dispatcher.UIThread.Post(() => FormulaBox.Focus(), DispatcherPriority.Input);
+
         _lastState = state;
 
         if (!enlargedChanged)
