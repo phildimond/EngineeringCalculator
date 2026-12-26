@@ -7,7 +7,7 @@ edit it until it's right, then press `=`.
 > All the code, tests and documentation here, including this sentence, are Claude's. The fleshbag
 > decided what it should do, used it every day, and said when it was wrong.
 
-![The calculator, showing a result of 2m, a memory of 6000 and four calculations in the history](docs/screenshot.png)
+![The calculator, showing a result of 2m, a memory of 6000 and four calculations in the history](/home/phillip/source/Avalonia/EngineeringCalculator/docs/MainWindow.png)
 
 - **Whole formulas**, with brackets and the usual order of operations (BODMAS)
 - **SI prefixes** as you'd write them: `4.7k`, `100n`, `22p`
@@ -53,12 +53,12 @@ Use the buttons or the keyboard. Nothing is worked out until you press `=` or En
 you can edit any part of the formula: click in it or use the arrow keys to move the cursor, then type
 or delete.
 
-| To work out | Type | Result |
-|---|---|---|
-| 10k and 15k in parallel | `1/(1/10k+1/15k)` | 6000 |
-| Current through 3.5k with 7 V across it | `(12-5)/3.5k` | 0.002 (press ENG for 2m) |
-| Cutoff frequency of 10k and 100n | `1/(2*3.14159*10k*100n)` | 159.155077524438 |
-| Two resistors in series | `(4.7+2.2)k` | 6900 |
+| To work out                             | Type                     | Result                   |
+| --------------------------------------- | ------------------------ | ------------------------ |
+| 10k and 15k in parallel                 | `1/(1/10k+1/15k)`        | 6000                     |
+| Current through 3.5k with 7 V across it | `(12-5)/3.5k`            | 0.002 (press ENG for 2m) |
+| Cutoff frequency of 10k and 100n        | `1/(2*3.14159*10k*100n)` | 159.155077524438         |
+| Two resistors in series                 | `(4.7+2.2)k`             | 6900                     |
 
 - Brackets still open when you press `=` are closed for you.
 - `2(3+4)` means 2 × (3 + 4).
@@ -74,8 +74,8 @@ After `=`:
 
 ### SI prefixes
 
-| p | n | µ | m | k | M |
-|---|---|---|---|---|---|
+| p     | n    | µ    | m    | k   | M   |
+| ----- | ---- | ---- | ---- | --- | --- |
 | 10⁻¹² | 10⁻⁹ | 10⁻⁶ | 10⁻³ | 10³ | 10⁶ |
 
 Upper and lower case matter: `m` is milli and `M` is mega. Type `u` for µ.
@@ -93,12 +93,12 @@ after it. After `=`, ×10ˣ switches the result to and from scientific notation.
 
 ### Memory
 
-| Button | What it does |
-|---|---|
-| **M+** | Works out the formula and adds the result to the memory |
-| **M−** | Works out the formula and subtracts the result from the memory |
+| Button | What it does                                                               |
+| ------ | -------------------------------------------------------------------------- |
+| **M+** | Works out the formula and adds the result to the memory                    |
+| **M−** | Works out the formula and subtracts the result from the memory             |
 | **MR** | Puts the memory into the formula at the cursor, replacing any number there |
-| **MC** | Clears the memory |
+| **MC** | Clears the memory                                                          |
 
 C and CE leave the memory alone. It isn't kept when you close the calculator.
 
@@ -125,19 +125,19 @@ kept when you close the calculator.
 
 ### Keyboard
 
-| Key | Action |
-|---|---|
-| `0`–`9`, `.` or `,` | Number |
-| `+` `-` `*` or `x`, `/` | Operators |
-| `(` `)` | Brackets |
-| `p` `n` `u` `m` `k` `M` | SI prefixes |
-| `E` | ×10ˣ |
-| Enter or `=` | Work out the formula |
-| Backspace / Delete | Delete before / after the cursor |
-| Esc | Clear the formula (C) |
-| ← → Home End | Move the cursor |
-| Ctrl+C | Copy the result, the formula being edited, or the text selected in the history |
-| Ctrl+V | Paste into the formula |
+| Key                     | Action                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `0`–`9`, `.` or `,`     | Number                                                                         |
+| `+` `-` `*` or `x`, `/` | Operators                                                                      |
+| `(` `)`                 | Brackets                                                                       |
+| `p` `n` `u` `m` `k` `M` | SI prefixes                                                                    |
+| `E`                     | ×10ˣ                                                                           |
+| Enter or `=`            | Work out the formula                                                           |
+| Backspace / Delete      | Delete before / after the cursor                                               |
+| Esc                     | Clear the formula (C)                                                          |
+| ← → Home End            | Move the cursor                                                                |
+| Ctrl+C                  | Copy the result, the formula being edited, or the text selected in the history |
+| Ctrl+V                  | Paste into the formula                                                         |
 
 ### The window
 
