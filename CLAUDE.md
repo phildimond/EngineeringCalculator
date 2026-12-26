@@ -46,8 +46,8 @@ Close a running installed copy before `./install.sh` replaces it:
 - **The engine owns everything.** Formula, cursor, result, errors, memory: all of it lives in
   `CalculatorEngine`, and it never references Avalonia. New behaviour goes there first, with tests.
   The view model only forwards commands and copies state out in `Run(...)`.
-- **The formula is a list of elements, not text.** `List<Element>` has one element per key
-  (Digit, Point, Exp, ExpMinus, Prefix, Op, Open, Close), plus a cursor index between elements.
+- **The formula is a list of elements, not text.**  `List<Element>` has one element per key
+  (Digit, Point, Exp, ExpMinus, Prefix, Op, Open, Close, Variable), plus a cursor index between elements.
   `Update()` renders the text and `_offsets` maps cursor positions to character positions. Clicks
   in the formula box map back through `SetCursorPosition`. Never edit the formula as a string.
 - **Every change goes through `Change(action)`**, which re-renders. Helpers:
@@ -98,6 +98,18 @@ Close a running installed copy before `./install.sh` replaces it:
   - It understands what the calculator shows (− × ÷ ×10⁻³ µ) as well as what can be typed
     (- * x / e u).
   - `e`/`E` counts as an exponent only straight after a digit or point.
+- **Variables:**
+  - Ten slots `[A]`–`[J]`. Each stores a numeric expression (e.g. `4.7k`, `1/3`, `1k5`).
+  - `InputVariable(letter)` inserts a Variable element at the cursor, like pressing a digit.
+  - At evaluation, each Variable element expands to its stored expression wrapped in `()`.
+    An unset variable throws `FormulaException` pointing to that element so the user can see which.
+  - `1k5` shorthand (Siemens style): parsed to `1.5k` by `TryParseVariableExpression`.
+  - Variables are persisted to `~/.config/EngineeringCalculator/variables.conf` by `VariableSettings`.
+  - The variables window is a separate floating `Window`, opened/closed by the **Vars** button.
+    It is not a dialog — it stays open while the user types. `VariablesViewModel` holds the ten
+    `VariableSlot` objects; each slot live-validates its expression and shows the computed value.
+  - After inserting a variable the focus returns to the main window's formula box (`AfterInsert`
+    callback on `VariablesViewModel`, set by `MainWindow.ToggleVariablesWindow`).
 - **Memory:**
   - M+ and M− first evaluate the formula as `=` does (adding it to the history), then add the
     result to memory or take it away. After `=` they use the result shown.
@@ -134,6 +146,8 @@ Close a running installed copy before `./install.sh` replaces it:
   - `<` Backspace, `>` Delete, `C` clear, `X` CE
   - `[ ]` cursor left/right, `{ }` Home/End
   - `AssertFormula` in the engine tests marks the cursor with `|`.
+  - Variable expressions are set directly via `engine.SetVariable(letter, expression)` in test setup;
+    `InputVariable(letter)` inserts the element. Variable tests live in `EngineVariableTests.cs`.
   - The display uses ASCII `-` for negative results. Formulas use `−`, `×` and `÷`.
 - **Window changes** (layout, keys, focus, clipboard, resizing): run `tools/UiCheck` and look at
   its screenshots:
@@ -160,3 +174,4 @@ Close a running installed copy before `./install.sh` replaces it:
 
 - ↑/↓ are reserved (swallowed) for recalling history into the formula.
 - A Windows release. Only Linux is released so far; macOS is untested.
+- Variables window: a **Vars** button on the slot could assign the current result directly.
