@@ -17,7 +17,11 @@ public partial class MainViewModel : ViewModelBase
             _history.Add(calculation);
             UpdateHistory();
         };
+
+        Variables = new VariablesViewModel(_engine, letter => Run(() => _engine.InputVariable(letter)));
     }
+
+    public VariablesViewModel Variables { get; }
 
     /// <summary>The history pane's text, newest calculation first. Read-only in the window.</summary>
     [ObservableProperty]
@@ -167,5 +171,31 @@ public partial class MainViewModel : ViewModelBase
         {
             _updating = false;
         }
+    }
+
+    // ---- Variable persistence ------------------------------------------------------------------
+
+    /// <summary>
+    /// Loads saved variables into the engine and refreshes the VariablesViewModel display.
+    /// Call once at startup, after the VariablesViewModel has been created.
+    /// </summary>
+    public void LoadVariables(VariableSettings settings)
+    {
+        for (var i = 0; i < CalculatorEngine.VariableCount; i++)
+        {
+            var letter = (char)('A' + i);
+            if (settings.Expressions[i] is { } expr)
+                _engine.SetVariable(letter, expr, out _);
+        }
+        Variables.RefreshAll();
+    }
+
+    /// <summary>Snapshots the current variable expressions for saving.</summary>
+    public string?[] GetVariableExpressions()
+    {
+        var result = new string?[CalculatorEngine.VariableCount];
+        for (var i = 0; i < result.Length; i++)
+            result[i] = _engine.GetVariableExpression((char)('A' + i));
+        return result;
     }
 }

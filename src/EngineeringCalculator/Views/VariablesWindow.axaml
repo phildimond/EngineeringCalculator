@@ -1,0 +1,112 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EngineeringCalculator.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="380"
+        x:Class="EngineeringCalculator.Views.VariablesWindow"
+        x:DataType="vm:VariablesViewModel"
+        Title="Variables"
+        Width="300" Height="380"
+        MinWidth="240" MinHeight="200"
+        CanResize="True"
+        ShowInTaskbar="False"
+        Topmost="False">
+
+    <Window.Styles>
+        <!-- Slot buttons are not focusable so keyboard input stays in the main window. -->
+        <Style Selector="Button.slot-btn">
+            <Setter Property="Focusable"                  Value="False" />
+            <Setter Property="Padding"                    Value="4,2" />
+            <Setter Property="Margin"                     Value="0,0,4,0" />
+            <Setter Property="MinWidth"                   Value="44" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="FontWeight"                 Value="SemiBold" />
+            <Setter Property="FontFamily"                 Value="Courier New,Consolas,monospace" />
+        </Style>
+        <Style Selector="Button.clear-btn">
+            <Setter Property="Focusable"                  Value="False" />
+            <Setter Property="Padding"                    Value="4,2" />
+            <Setter Property="Margin"                     Value="4,0,0,0" />
+            <Setter Property="MinWidth"                   Value="28" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <!-- Match the history pane's scrollbar width -->
+        <Style Selector="ScrollViewer#SlotsScroll /template/ ScrollBar:vertical /template/ Thumb">
+            <Setter Property="Width"    Value="12" />
+            <Setter Property="MinWidth" Value="12" />
+        </Style>
+        <!-- Expression text box: compact, no extra chrome -->
+        <Style Selector="TextBox.expr">
+            <Setter Property="Padding"         Value="4,2" />
+            <Setter Property="FontSize"        Value="13" />
+            <Setter Property="Margin"          Value="0,0,4,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <!-- Computed value label -->
+        <Style Selector="TextBlock.value">
+            <Setter Property="FontSize"           Value="12" />
+            <Setter Property="VerticalAlignment"  Value="Center" />
+            <Setter Property="Opacity"            Value="0.65" />
+            <Setter Property="MinWidth"           Value="60" />
+            <Setter Property="TextAlignment"      Value="Right" />
+            <Setter Property="Margin"             Value="0,0,2,0" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="8">
+        <!-- Bottom bar: Clear All -->
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+            <TextBlock VerticalAlignment="Center" FontSize="12" Opacity="0.5"
+                       Text="Click [A]–[J] to insert into the formula." />
+            <Button Grid.Column="1"
+                    Content="Clear All"
+                    Focusable="False"
+                    Command="{Binding ClearAllCommand}"
+                    ToolTip.Tip="Clear all ten variable slots" />
+        </Grid>
+
+        <!-- Slots list -->
+        <ScrollViewer x:Name="SlotsScroll"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      AllowAutoHide="False">
+            <ScrollViewer.Resources>
+                <x:Double x:Key="ScrollBarSize">24</x:Double>
+            </ScrollViewer.Resources>
+
+            <ItemsControl ItemsSource="{Binding Slots}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:VariableSlot">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto"
+                              Margin="2,3">
+                            <!-- Insert button -->
+                            <Button Grid.Column="0"
+                                    Classes="slot-btn accent"
+                                    Content="{Binding ButtonText}"
+                                    Command="{Binding InsertCommand}"
+                                    ToolTip.Tip="Insert this variable into the formula" />
+                            <!-- Expression input -->
+                            <TextBox Grid.Column="1"
+                                     Classes="expr"
+                                     Text="{Binding ExpressionText, Mode=TwoWay}"
+                                     PlaceholderText="e.g. 4.7k"
+                                     ToolTip.Tip="Type a numeric expression: digits, /, SI prefixes (k M m u n p)" />
+                            <!-- Computed value -->
+                            <TextBlock Grid.Column="2"
+                                       Classes="value"
+                                       Text="{Binding ComputedValueText}"
+                                       IsVisible="{Binding IsSet}" />
+                            <!-- Clear button -->
+                            <Button Grid.Column="3"
+                                    Classes="clear-btn"
+                                    Content="×"
+                                    Command="{Binding ClearCommand}"
+                                    ToolTip.Tip="Clear this slot" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -12,6 +12,7 @@ namespace EngineeringCalculator.Tests;
 /// <item><c>p n u m k M</c> SI prefixes, <c>G</c> ENG (convert to SI prefix)</item>
 /// <item><c>&lt;</c> backspace, <c>&gt;</c> delete (forward), <c>C</c> clear (C), <c>X</c> clear entry (CE)</item>
 /// <item><c>[ ]</c> cursor left / right, <c>{ }</c> cursor home / end</item>
+/// <item><c>@A</c>–<c>@J</c> insert variable (two-character sequence: @ then A–J)</item>
 /// </list>
 /// </summary>
 public static class KeySequence
@@ -20,8 +21,9 @@ public static class KeySequence
 
     public static CalculatorEngine Run(CalculatorEngine engine, string keys)
     {
-        foreach (var key in keys)
+        for (var i = 0; i < keys.Length; i++)
         {
+            var key = keys[i];
             switch (key)
             {
                 case >= '0' and <= '9': engine.InputDigit(key - '0'); break;
@@ -45,6 +47,11 @@ public static class KeySequence
                 case ']': engine.MoveRight(); break;
                 case '{': engine.MoveHome(); break;
                 case '}': engine.MoveEnd(); break;
+                case '@':
+                    if (i + 1 >= keys.Length || keys[i + 1] is not (>= 'A' and <= 'J'))
+                        throw new ArgumentException($"'@' must be followed by A–J at position {i} in \"{keys}\".", nameof(keys));
+                    engine.InputVariable(keys[++i]);
+                    break;
                 default: throw new ArgumentException($"Unknown key '{key}' in \"{keys}\".", nameof(keys));
             }
         }

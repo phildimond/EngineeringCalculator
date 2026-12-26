@@ -12,6 +12,7 @@ edit it until it's right, then press `=`.
 - **Whole formulas**, with brackets and the usual order of operations (BODMAS)
 - **SI prefixes** as you'd write them: `4.7k`, `100n`, `22p`
 - **Scientific and engineering notation**, for entry and for results
+- **Variables** `[A]`–`[J]`, stored between runs, for values you reuse often
 - **History** of the last 25 calculations, to copy from and reuse
 - **Memory**, always visible under the result
 
@@ -100,6 +101,21 @@ after it. After `=`, ×10ˣ switches the result to and from scientific notation.
 | **MC** | Clears the memory |
 
 C and CE leave the memory alone. It isn't kept when you close the calculator.
+
+### Variables
+
+**Vars** opens the variables window. Each of the ten slots (`[A]`–`[J]`) holds a numeric expression
+you use often: a component value, a supply voltage, a frequency.
+
+Type a value into the box next to a slot — `4.7k`, `1/3`, `1k5` (shorthand for 1.5k) — and it is
+stored immediately. The computed value appears next to it. Click the slot's label button to insert
+that variable into the formula at the cursor, then continue typing normally.
+
+Variables are remembered between runs in `~/.config/EngineeringCalculator/variables.conf`.
+The variables window remembers its own position and size too.
+
+A variable used in a formula evaluates to whatever was stored when `=` is pressed. If a slot is
+empty when you press `=`, the calculator reports an error and moves the cursor to that variable.
 
 ### History
 

@@ -194,7 +194,7 @@
         <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,Auto,*" Margin="8">
 
             <!-- Memory. C and CE don't touch it. -->
-            <UniformGrid x:Name="MemoryPad" Grid.Row="0" Rows="1" Columns="4" Margin="0,0,0,4">
+            <UniformGrid x:Name="MemoryPad" Grid.Row="0" Rows="1" Columns="5" Margin="0,0,0,4">
                 <Button Content="MC" Command="{Binding MemoryClearCommand}" IsEnabled="{Binding HasMemory}"
                         ToolTip.Tip="Clear the memory" />
                 <Button Content="MR" Command="{Binding MemoryRecallCommand}" IsEnabled="{Binding HasMemory}"
@@ -203,6 +203,8 @@
                         ToolTip.Tip="Work out the formula (as = does) and add the result to the memory" />
                 <Button Content="M−" Command="{Binding MemorySubtractCommand}"
                         ToolTip.Tip="Work out the formula (as = does) and subtract the result from the memory" />
+                <Button x:Name="VarsButton" Content="Vars"
+                        ToolTip.Tip="Open the variables window ([A]–[J])" />
             </UniformGrid>
 
             <!-- SI prefixes (type p n u m k M) and engineering-notation conversion -->

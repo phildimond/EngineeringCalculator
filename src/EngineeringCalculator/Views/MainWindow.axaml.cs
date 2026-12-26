@@ -44,8 +44,13 @@ public partial class MainWindow : Window
             FitOnScreen();
             StartTrackingSize();
             ScaleSavedSplitIfMaximized();
+            LoadVariables();
         };
-        Closing += (_, _) => SaveSize();
+        Closing += (_, _) =>
+        {
+            SaveSize();
+            SaveVariables();
+        };
         Resized += OnResized;
         PositionChanged += OnPositionChanged;
         Splitter.DragCompleted += (_, _) =>
@@ -53,6 +58,7 @@ public partial class MainWindow : Window
             KeepHistoryFlexible();
             RememberNormalSize();
         };
+        VarsButton.Click += (_, _) => ToggleVariablesWindow();
     }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
@@ -421,5 +427,72 @@ public partial class MainWindow : Window
     {
         CalculatorColumn.Width = new GridLength(CalculatorColumn.ActualWidth);
         HistoryColumn.Width = new GridLength(1, GridUnitType.Star);
+    }
+
+    // ---- Variables window -------------------------------------------------------------------
+
+    /// <summary>Where the variable settings are saved.</summary>
+    public static string VariablesSettingsPath { get; set; } = VariableSettings.DefaultPath;
+
+    private VariablesWindow? _variablesWindow;
+
+    private void LoadVariables()
+    {
+        if (ViewModel is not { } vm)
+            return;
+        if (VariableSettings.Load(VariablesSettingsPath) is not { } settings)
+            return;
+        vm.LoadVariables(settings);
+        // Remember the saved window geometry for when the window is first shown.
+        _savedVarsX      = settings.X;
+        _savedVarsY      = settings.Y;
+        _savedVarsWidth  = settings.Width;
+        _savedVarsHeight = settings.Height;
+    }
+
+    private void SaveVariables()
+    {
+        if (ViewModel is not { } vm)
+            return;
+        double? x = null, y = null, w = null, h = null;
+        if (_variablesWindow is { } vw)
+        {
+            x = vw.Position.X;
+            y = vw.Position.Y;
+            w = vw.Width;
+            h = vw.Height;
+        }
+        else
+        {
+            x = _savedVarsX; y = _savedVarsY;
+            w = _savedVarsWidth; h = _savedVarsHeight;
+        }
+        new VariableSettings(vm.GetVariableExpressions(), x, y, w, h).Save(VariablesSettingsPath);
+    }
+
+    // Saved geometry for the variables window, loaded before it is first opened.
+    private double? _savedVarsX, _savedVarsY, _savedVarsWidth, _savedVarsHeight;
+
+    private void ToggleVariablesWindow()
+    {
+        if (_variablesWindow is { } existing)
+        {
+            if (existing.WindowState == WindowState.Minimized)
+                existing.WindowState = WindowState.Normal;
+            existing.Activate();
+            return;
+        }
+
+        if (ViewModel is not { } vm)
+            return;
+
+        // After inserting a variable, bring the main window forward and put the
+        // cursor back in the formula box, just after the newly-inserted element.
+        vm.Variables.AfterInsert = () => { Activate(); FormulaBox.Focus(); };
+
+        _variablesWindow = new VariablesWindow(vm.Variables);
+        _variablesWindow.Show(this);
+        _variablesWindow.ApplySettings(_savedVarsX, _savedVarsY, _savedVarsWidth, _savedVarsHeight);
+        _variablesWindow.Closed += (_, _) => _variablesWindow = null;
     }
 }

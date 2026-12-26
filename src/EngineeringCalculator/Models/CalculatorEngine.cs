@@ -209,7 +209,7 @@ public class CalculatorEngine
                 if (IndexOf(Kind.Exp, start, end) >= 0 || IndexOf(Kind.Prefix, start, end) >= 0)
                     return; // a number has an exponent or a prefix, not both
             }
-            else if (Previous is not { Kind: Kind.Close })
+            else if (Previous is not { Kind: Kind.Close or Kind.Variable })
             {
                 Insert(Element.Digit(1)); // 'k' alone means 1k
             }
@@ -441,6 +441,118 @@ public class CalculatorEngine
             Memory = (Memory ?? 0) + sign * _resultValue;
     }
 
+    // ---- Variables ---------------------------------------------------------------------------
+    //
+    // Ten slots [A]–[J]. Each holds an expression string (e.g. "25/4" or "4.7k") and its
+    // pre-evaluated numeric value. The expression may not reference other variables.
+    // Variables are substituted as (expression) at evaluation time.
+
+    /// <summary>Number of variable slots ([A] through [J]).</summary>
+    public const int VariableCount = 10;
+
+    private readonly string?[] _varExpressions = new string?[10];
+    private readonly double[]  _varValues      = new double[10];
+
+    private static bool IsValidVarLetter(char letter) => letter is >= 'A' and <= 'J';
+    private static int  VarIndex(char letter)          => letter - 'A';
+
+    /// <summary>
+    /// Tries to set variable <paramref name="letter"/> to <paramref name="expression"/>.
+    /// Returns true and stores the value on success; returns false if the expression
+    /// is invalid or a division by zero would occur. Passing null or whitespace clears the slot.
+    /// </summary>
+    public bool SetVariable(char letter, string? expression, out double value)
+    {
+        value = 0;
+        if (!IsValidVarLetter(letter))
+            throw new ArgumentOutOfRangeException(nameof(letter));
+
+        if (string.IsNullOrWhiteSpace(expression))
+        {
+            ClearVariable(letter);
+            return true;
+        }
+
+        if (!TryParseVariableExpression(expression, out value))
+            return false;
+
+        var idx = VarIndex(letter);
+        _varExpressions[idx] = expression;
+        _varValues[idx]      = value;
+        return true;
+    }
+
+    /// <summary>Clears one variable slot.</summary>
+    public void ClearVariable(char letter)
+    {
+        if (!IsValidVarLetter(letter))
+            throw new ArgumentOutOfRangeException(nameof(letter));
+        var idx = VarIndex(letter);
+        _varExpressions[idx] = null;
+        _varValues[idx]      = 0;
+    }
+
+    /// <summary>Clears all variable slots.</summary>
+    public void ClearAllVariables()
+    {
+        Array.Clear(_varExpressions, 0, _varExpressions.Length);
+        Array.Clear(_varValues,      0, _varValues.Length);
+    }
+
+    /// <summary>Returns the expression stored for <paramref name="letter"/>, or null if unset.</summary>
+    public string? GetVariableExpression(char letter) =>
+        IsValidVarLetter(letter) ? _varExpressions[VarIndex(letter)] : null;
+
+    /// <summary>Returns the numeric value stored for <paramref name="letter"/>, or null if unset.</summary>
+    public double? GetVariableValue(char letter) =>
+        IsValidVarLetter(letter) && _varExpressions[VarIndex(letter)] is not null
+            ? _varValues[VarIndex(letter)]
+            : null;
+
+    /// <summary>
+    /// Inserts variable <paramref name="letter"/> at the cursor. After a number or closing
+    /// bracket, an implicit × is inserted first (same rule as opening a bracket). After "=",
+    /// starts a new formula.
+    /// </summary>
+    public void InputVariable(char letter)
+    {
+        if (!IsValidVarLetter(letter))
+            throw new ArgumentOutOfRangeException(nameof(letter));
+
+        Change(() =>
+        {
+            BeginInput();
+
+            if (_cursor > 0 && !ExpectsOperand(_cursor))
+                Insert(Element.Op(Operation.Multiply));
+
+            Insert(Element.Var(letter));
+        });
+    }
+
+    /// <summary>
+    /// Evaluates a simple expression using a temporary engine and returns whether it succeeded.
+    /// Used to validate variable expressions before storing them.
+    /// </summary>
+    public static bool TryParseVariableExpression(string expression, out double value)
+    {
+        value = 0;
+        // Convert component/resistor shorthand: "1k5" → "1.5k", "4M7" → "4.7M", etc.
+        // A digit immediately after an SI prefix is treated as a fractional part.
+        expression = System.Text.RegularExpressions.Regex.Replace(
+            expression, @"(\d)([pnuµμmkMG])(\d+)", "$1.$3$2");
+        var engine = new CalculatorEngine();
+        engine.Paste(expression);
+        if (engine._formula.Count == 0)
+            return false;
+        engine.TryEvaluate();
+        if (!engine._showingResult)
+            return false;
+        value = engine._resultValue;
+        return true;
+    }
+
+
     private bool TryEvaluate()
     {
         if (_showingResult || _formula.Count == 0)
@@ -461,6 +573,14 @@ public class CalculatorEngine
             _showingResult = true;
             _error = null;
             _cursor = _formula.Count;
+
+            // If the formula ends with a variable immediately followed by an SI prefix
+            // (e.g. [A]k), display the result scaled to that prefix ("100k" not "100000").
+            if (_formula.Count >= 2
+                && _formula[^2].Kind == Kind.Variable
+                && _formula[^1] is { Kind: Kind.Prefix, Char: var trailingPrefix })
+                ShowResultWithPrefix(trailingPrefix);
+
             return true;
         }
         catch (FormulaException ex)
@@ -576,6 +696,11 @@ public class CalculatorEngine
                     break;
                 case 'p' or 'n' or 'u' or 'µ' or 'μ' or 'm' or 'k' or 'K' or 'M':
                     InputPrefix(c switch { 'K' => 'k', 'μ' => 'µ', _ => c });
+                    break;
+                case '[' when i + 2 < text.Length && text[i + 2] == ']'
+                              && text[i + 1] is >= 'A' and <= 'J':
+                    InputVariable(text[i + 1]);
+                    i += 2; // consume the letter and ']'
                     break;
             }
         }
@@ -797,6 +922,12 @@ public class CalculatorEngine
                     sb.Append(IsNegation(i) ? Symbol(element.Operation) : $" {Symbol(element.Operation)} ");
                     inExponent = false;
                     break;
+                case Kind.Variable:
+                    sb.Append('[');
+                    sb.Append(element.Char);
+                    sb.Append(']');
+                    inExponent = false;
+                    break;
                 default: // decimal point, prefix and brackets
                     sb.Append(element.Char);
                     inExponent = false;
@@ -826,7 +957,7 @@ public class CalculatorEngine
     private bool IsNumberPart(int index) => _formula[index].Kind switch
     {
         Kind.Digit or Kind.Point or Kind.Exp or Kind.ExpMinus => true,
-        Kind.Prefix => index == 0 || _formula[index - 1].Kind != Kind.Close, // not "(…)k"
+        Kind.Prefix => index == 0 || _formula[index - 1].Kind is not (Kind.Close or Kind.Variable), // not "(…)k" or "[A]k"
         _ => false,
     };
 
@@ -905,8 +1036,15 @@ public class CalculatorEngine
                     i++;
                     break;
                 case Kind.Prefix when !IsNumberPart(i):
-                    // "(…)k": scales the bracket.
+                    // "(…)k" or "[A]k": scales the bracket or variable.
                     tokens.Add(new(TokenKind.Scale, double.Parse($"1e{PrefixExponent(element.Char)}", NumberStyles.Float, Inv), Operation.None, i, Zero));
+                    i++;
+                    break;
+                case Kind.Variable:
+                    // Substitute the variable's stored value; error if unset.
+                    if (GetVariableValue(element.Char) is not { } varValue)
+                        throw new FormulaException($"Variable [{element.Char}] has no value", i);
+                    tokens.Add(new(TokenKind.Number, varValue, Operation.None, i, Zero));
                     i++;
                     break;
                 default:
@@ -1271,7 +1409,7 @@ public class CalculatorEngine
     /// <summary>A displayed number: mantissa plus either an exponent or an SI prefix.</summary>
     private readonly record struct NumberForm(string Mantissa, string? Exponent, char? Prefix);
 
-    private enum Kind { Digit, Point, Exp, ExpMinus, Prefix, Op, Open, Close }
+    private enum Kind { Digit, Point, Exp, ExpMinus, Prefix, Op, Open, Close, Variable }
 
     /// <summary>
     /// One key's worth of formula: a digit, decimal point, ×10, exponent minus sign,
@@ -1287,6 +1425,7 @@ public class CalculatorEngine
         public static readonly Element ExpMinus = new(Kind.ExpMinus, '\0', Operation.None);
         public static readonly Element Open = new(Kind.Open, '(', Operation.None);
         public static readonly Element Close = new(Kind.Close, ')', Operation.None);
+        public static Element Var(char letter) => new(Kind.Variable, letter, Operation.None);
     }
 
     private enum TokenKind { Number, Operator, Open, Close, Scale }
