@@ -7,7 +7,7 @@ edit it until it's right, then press `=`.
 > All the code, tests and documentation here, including this sentence, are Claude's. The fleshbag
 > decided what it should do, used it every day, and said when it was wrong.
 
-![The calculator, showing a result of 2m, a memory of 6000 and four calculations in the history](/home/phillip/source/Avalonia/EngineeringCalculator/docs/MainWindow.png)
+![The calculator, showing a result of 2m, a memory of 6000 and four calculations in the history](./docs/MainWindow.png)
 
 - **Whole formulas**, with brackets and the usual order of operations (BODMAS)
 - **SI prefixes** as you'd write them: `4.7k`, `100n`, `22p`
