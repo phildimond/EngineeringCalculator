@@ -30,12 +30,11 @@ public partial class MainWindow : Window
         // Pressing a calculator button brings the caret back to the formula.
         AddHandler(Button.ClickEvent, (_, _) => FormulaBox.Focus(), RoutingStrategies.Bubble, handledEventsToo: true);
 
-        // The newest calculation is at the top of the history: keep it in view.
-        HistoryBox.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == TextBox.TextProperty)
-                HistoryBox.ScrollToLine(0);
-        };
+        // Clicking anywhere in the history (normal click or right-click to open the context menu)
+        // must not steal focus from the formula box, so the calculator stays ready to type into.
+        HistoryScroll.AddHandler(PointerPressedEvent,
+            (_, _) => Dispatcher.UIThread.Post(() => FormulaBox.Focus(), DispatcherPriority.Input),
+            RoutingStrategies.Tunnel);
 
         ApplySavedSize();
         Opened += (_, _) =>
@@ -45,14 +44,21 @@ public partial class MainWindow : Window
             StartTrackingSize();
             ScaleSavedSplitIfMaximized();
             LoadVariables();
+
+            // Keep the newest entry (or the topmost pinned entry) visible whenever the
+            // history changes: a new calculation, a pin/unpin, or a clear.
+            if (ViewModel is { } vm)
+                vm.HistoryItems.CollectionChanged += (_, _) =>
+                    Dispatcher.UIThread.Post(() => HistoryScroll.Offset = new Vector(0, 0),
+                        DispatcherPriority.Render);
         };
         Closing += (_, _) =>
         {
             SaveSize();
             SaveVariables();
         };
-        Resized += OnResized;
-        PositionChanged += OnPositionChanged;
+        Resized          += OnResized;
+        PositionChanged  += OnPositionChanged;
         Splitter.DragCompleted += (_, _) =>
         {
             KeepHistoryFlexible();
@@ -116,18 +122,14 @@ public partial class MainWindow : Window
             return;
 
         // Modifier keys on their own do nothing, and mustn't move the focus:
-        // Ctrl is pressed before the C of Ctrl+C in the history.
+        // Ctrl is pressed before the C of Ctrl+C.
         if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
             or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin)
             return;
 
         var ctrl = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
 
-        // In the history, Ctrl+C copies the selected text and Ctrl+A selects it all.
-        if (ctrl && HistoryBox.IsFocused && e.Key is Key.C or Key.A or Key.Insert)
-            return;
-
-        // Everything else goes to the calculator: keep the caret visible there.
+        // Everything goes to the calculator: keep the caret visible in the formula box.
         if (!FormulaBox.IsFocused)
             FormulaBox.Focus();
 
@@ -178,7 +180,7 @@ public partial class MainWindow : Window
                 vm.MoveEndCommand.Execute(null);
                 break;
             case Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Tab:
-                break; // the formula box would move its own caret; reserved for history later
+                break; // reserved for history recall later
             default:
                 return;
         }
@@ -240,16 +242,16 @@ public partial class MainWindow : Window
     // proportion when maximize or restore is reported after the resize it caused.
     private (double Calculator, double Total, DateTime Time, bool Proportional)? _lastResize;
 
-    private ColumnDefinition HistoryColumn => Columns.ColumnDefinitions[0];
+    private ColumnDefinition HistoryColumn    => Columns.ColumnDefinitions[0];
     private ColumnDefinition CalculatorColumn => Columns.ColumnDefinitions[2];
 
     private static bool IsEnlarged(WindowState state) => state is WindowState.Maximized or WindowState.FullScreen;
 
     private void StartTrackingSize()
     {
-        _lastWidth = ClientSize.Width;
+        _lastWidth    = ClientSize.Width;
         _lastPosition = Position;
-        _lastState = WindowState;
+        _lastState    = WindowState;
         _trackingSize = true;
     }
 
@@ -275,21 +277,21 @@ public partial class MainWindow : Window
 
     private void ResizeColumns(double width)
     {
-        var oldWidth = _lastWidth;
+        var oldWidth    = _lastWidth;
         var oldPosition = _lastPosition;
-        var position = Position;
-        _lastWidth = width;
+        var position    = Position;
+        _lastWidth    = width;
         _lastPosition = position;
 
         if (Math.Abs(width - oldWidth) < 0.5 || oldWidth <= 0)
             return;
 
         // Edges in screen pixels.
-        var scaling = RenderScaling;
-        var leftMoved = Math.Abs(position.X - oldPosition.X) > EdgeTolerance;
-        var rightMoved = Math.Abs(position.X + width * scaling - (oldPosition.X + oldWidth * scaling)) > EdgeTolerance;
+        var scaling      = RenderScaling;
+        var leftMoved    = Math.Abs(position.X - oldPosition.X) > EdgeTolerance;
+        var rightMoved   = Math.Abs(position.X + width * scaling - (oldPosition.X + oldWidth * scaling)) > EdgeTolerance;
         var stateChanged = _stateChangedAt is { } at && DateTime.UtcNow - at < StateChangeWindow;
-        _stateChangedAt = null;
+        _stateChangedAt  = null;
         var proportional = stateChanged || (leftMoved && rightMoved);
 
         var calculator = CalculatorColumn.Width.Value;
@@ -309,7 +311,7 @@ public partial class MainWindow : Window
         if (change.Property != WindowStateProperty || !_trackingSize)
             return;
 
-        var state = WindowState;
+        var state         = WindowState;
         var enlargedChanged = IsEnlarged(state) != IsEnlarged(_lastState);
 
         // When restoring from minimized, put focus back on the formula box.
@@ -350,7 +352,7 @@ public partial class MainWindow : Window
 
     // The size and split while the window was last in its normal state, and the one before,
     // in case the latest turns out to have been a maximize reported late.
-    private WindowSettings _normalSize = new(0, 0, 0, false);
+    private WindowSettings _normalSize         = new(0, 0, 0, false);
     private WindowSettings _previousNormalSize = new(0, 0, 0, false);
 
     private void ApplySavedSize()
@@ -359,11 +361,11 @@ public partial class MainWindow : Window
         if (WindowSettings.Load(SettingsPath) is not { } saved)
             return;
 
-        Width = Math.Max(saved.Width, MinWidth);
+        Width  = Math.Max(saved.Width,  MinWidth);
         Height = Math.Max(saved.Height, MinHeight);
         if (saved.CalculatorWidth > 0)
             SetCalculatorWidth(saved.CalculatorWidth, Width);
-        _normalSize = new WindowSettings(Width, Height, CalculatorColumn.Width.Value, false);
+        _normalSize         = new WindowSettings(Width, Height, CalculatorColumn.Width.Value, false);
         _previousNormalSize = _normalSize;
         if (saved.Maximized)
             WindowState = WindowState.Maximized;
@@ -375,10 +377,8 @@ public partial class MainWindow : Window
         if (WindowState != WindowState.Normal || Screens.ScreenFromWindow(this) is not { } screen)
             return;
         var area = screen.WorkingArea.Size.ToSize(screen.Scaling);
-        if (Width > area.Width)
-            Width = Math.Max(MinWidth, area.Width);
-        if (Height > area.Height)
-            Height = Math.Max(MinHeight, area.Height);
+        if (Width  > area.Width)  Width  = Math.Max(MinWidth,  area.Width);
+        if (Height > area.Height) Height = Math.Max(MinHeight, area.Height);
     }
 
     /// <summary>
@@ -404,7 +404,7 @@ public partial class MainWindow : Window
         if (current == _normalSize)
             return;
         _previousNormalSize = _normalSize;
-        _normalSize = current;
+        _normalSize         = current;
     }
 
     private void SaveSize()
@@ -431,7 +431,7 @@ public partial class MainWindow : Window
     private void KeepHistoryFlexible()
     {
         CalculatorColumn.Width = new GridLength(CalculatorColumn.ActualWidth);
-        HistoryColumn.Width = new GridLength(1, GridUnitType.Star);
+        HistoryColumn.Width    = new GridLength(1, GridUnitType.Star);
     }
 
     // ---- Variables window -------------------------------------------------------------------

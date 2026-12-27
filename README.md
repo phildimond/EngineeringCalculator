@@ -7,13 +7,13 @@ edit it until it's right, then press `=`.
 > All the code, tests and documentation here, including this sentence, are Claude's. The fleshbag
 > decided what it should do, used it every day, and said when it was wrong.
 
-![The calculator, showing a result of 2m, a memory of 6000 and four calculations in the history](./docs/MainWindow.png)
+![The calculator and its variables window: a result of 2m, a memory of 6000, five calculations in the history, one of them pinned, and three variables set](./docs/MainWindow.png)
 
 - **Whole formulas**, with brackets and the usual order of operations (BODMAS)
 - **SI prefixes** as you'd write them: `4.7k`, `100n`, `22p`
 - **Scientific and engineering notation**, for entry and for results
 - **Variables** `[A]`–`[J]`, stored between runs, for values you reuse often
-- **History** of the last 25 calculations, to copy from and reuse
+- **History** of recent calculations: pin the ones you want to keep, and copy any back to reuse
 - **Memory**, always visible under the result
 
 ## Install (Linux)
@@ -119,9 +119,17 @@ empty when you press `=`, the calculator reports an error and moves the cursor t
 
 ### History
 
-Every calculation goes into the history, newest first. To reuse one, select it, press Ctrl+C, then
-Ctrl+V to put it into the formula. Only the history's own **Clear** button empties it, and it isn't
-kept when you close the calculator.
+Every calculation goes into the history, newest first. It keeps the last 25, not counting pinned ones.
+Right-click a calculation for:
+
+| Menu item              | What it does                                                               |
+| ---------------------- | -------------------------------------------------------------------------- |
+| **Pin this**           | Highlights it and moves it to the top, where it stays. Up to 10 can be pinned |
+| **Unpin this**         | Returns it to the unpinned calculations, at the top of them                |
+| **Copy to calculator** | Replaces the formula with this one (without the result), ready to edit     |
+
+Only the history's own **Clear** button empties it, pinned calculations included. Neither the history
+nor the pins are kept when you close the calculator.
 
 ### Keyboard
 
@@ -136,7 +144,7 @@ kept when you close the calculator.
 | Backspace / Delete      | Delete before / after the cursor                                               |
 | Esc                     | Clear the formula (C)                                                          |
 | ← → Home End            | Move the cursor                                                                |
-| Ctrl+C                  | Copy the result, the formula being edited, or the text selected in the history |
+| Ctrl+C                  | Copy the result, or the formula being edited                                   |
 | Ctrl+V                  | Paste into the formula                                                         |
 
 ### The window

@@ -1,47 +1,142 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EngineeringCalculator.Models;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Text;
 
 namespace EngineeringCalculator.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
     private readonly CalculatorEngine _engine = new();
-    private readonly CalculationHistory _history = new();
+    private readonly ObservableCollection<CalculationItemViewModel> _historyItems = [];
+
+    // Maximum unpinned entries kept in the history. Pinned entries sit above this and are not
+    // counted against the cap (they stay until the user unpins them or clears everything).
+    private const int UnpinnedCapacity = 25;
+
+    // Maximum entries that may be pinned at once.
+    private const int PinCapacity = 10;
 
     public MainViewModel()
     {
-        // Only "=" adds to the history, and only the history's own Clear button empties it.
-        _engine.Calculated += (_, calculation) =>
-        {
-            _history.Add(calculation);
-            UpdateHistory();
-        };
+        // Only "=" (and M+/M−) adds to the history, and only the history's own Clear button empties it.
+        _engine.Calculated += (_, calculation) => AddHistoryItem(calculation);
 
         Variables = new VariablesViewModel(_engine, letter => Run(() => _engine.InputVariable(letter)));
     }
 
     public VariablesViewModel Variables { get; }
 
-    /// <summary>The history pane's text, newest calculation first. Read-only in the window.</summary>
-    [ObservableProperty]
-    public partial string HistoryText { get; set; } = string.Empty;
+    // ---- History -------------------------------------------------------------------------------
+
+    /// <summary>The history items, newest first within each section (pinned on top, then unpinned).</summary>
+    public ObservableCollection<CalculationItemViewModel> HistoryItems => _historyItems;
 
     [ObservableProperty]
     public partial bool HasHistory { get; set; }
 
+    /// <summary>
+    /// Number of currently pinned items (0–10). Used by <see cref="UpdateCanPin"/>.
+    /// </summary>
+    private int PinnedCount => _historyItems.Count(i => i.IsPinned);
+
     [RelayCommand]
     private void ClearHistory()
     {
-        _history.Clear();
-        UpdateHistory();
+        _historyItems.Clear();
+        HasHistory = false;
     }
 
-    private void UpdateHistory()
+    private void AddHistoryItem(Calculation calculation)
     {
-        HistoryText = _history.ToText();
-        HasHistory = _history.Entries.Count > 0;
+        var item = new CalculationItemViewModel(calculation, PinItem, UnpinItem, CopyItem);
+        // Insert immediately after any pinned entries so the newest unpinned item is at the top
+        // of the unpinned section.
+        _historyItems.Insert(PinnedCount, item);
+        TrimUnpinned();
+        HasHistory = true;
     }
+
+    /// <summary>Drops the oldest unpinned entry if the unpinned count exceeds the cap.</summary>
+    private void TrimUnpinned()
+    {
+        int unpinned = _historyItems.Count - PinnedCount;
+        while (unpinned > UnpinnedCapacity)
+        {
+            _historyItems.RemoveAt(_historyItems.Count - 1);
+            unpinned--;
+        }
+    }
+
+    private void PinItem(CalculationItemViewModel item)
+    {
+        int idx = _historyItems.IndexOf(item);
+        if (idx < 0 || item.IsPinned) return;
+        item.IsPinned = true;
+        // Move to index 0 so it appears at the very top of the list.
+        _historyItems.Move(idx, 0);
+        UpdateCanPin();
+    }
+
+    private void UnpinItem(CalculationItemViewModel item)
+    {
+        int idx = _historyItems.IndexOf(item);
+        if (idx < 0 || !item.IsPinned) return;
+        item.IsPinned = false;
+        // After marking unpinned, PinnedCount has already decreased.
+        // Move the item to just after the remaining pinned entries so it appears at the top of
+        // the unpinned section (it was recent enough to have been pinned after all).
+        int target = PinnedCount; // first unpinned slot
+        if (idx != target)
+            _historyItems.Move(idx, target);
+        UpdateCanPin();
+    }
+
+    private void CopyItem(CalculationItemViewModel item)
+    {
+        // Clear the current formula and paste the history entry's formula in from scratch,
+        // as if the user had typed it. This replaces the calculator content without modifying
+        // the history entry or its pin state.
+        Run(() =>
+        {
+            _engine.Clear();
+            _engine.Paste(item.Formula);
+        });
+    }
+
+    /// <summary>
+    /// Keeps every unpinned entry's <see cref="CalculationItemViewModel.CanPin"/> in sync with
+    /// whether the 10-pin cap still has room. Called after any change in pinned count.
+    /// </summary>
+    private void UpdateCanPin()
+    {
+        bool canPin = PinnedCount < PinCapacity;
+        foreach (var i in _historyItems)
+            if (!i.IsPinned)
+                i.CanPin = canPin;
+    }
+
+    /// <summary>
+    /// The history as text, newest-first (pinned entries before unpinned).
+    /// Used by the readme screenshot tool and the off-screen UI checks.
+    /// </summary>
+    public string HistoryText
+    {
+        get
+        {
+            var sb = new StringBuilder();
+            foreach (var item in _historyItems)
+            {
+                if (sb.Length > 0) sb.Append("\n\n");
+                sb.Append(item.Formula).Append(" =\n").Append(item.Result);
+            }
+            return sb.ToString();
+        }
+    }
+
+    // ---- Calculator state (copied from the engine after every command) -------------------------
 
     // True while copying engine state into the properties, so the caret
     // moving because the formula text changed isn't taken as a click.
@@ -159,13 +254,13 @@ public partial class MainViewModel : ViewModelBase
         _updating = true;
         try
         {
-            Formula = _engine.Formula;
+            Formula    = _engine.Formula;
             CaretIndex = _engine.CursorPosition;
-            Display = _engine.Display;
-            IsEditing = _engine.IsEditing;
-            HasError = _engine.HasError;
+            Display    = _engine.Display;
+            IsEditing  = _engine.IsEditing;
+            HasError   = _engine.HasError;
             MemoryText = _engine.Memory is null ? string.Empty : "Mem= " + _engine.MemoryDisplay;
-            HasMemory = _engine.Memory is not null;
+            HasMemory  = _engine.Memory is not null;
         }
         finally
         {

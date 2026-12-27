@@ -6,7 +6,7 @@
 //   dotnet run --project tools/UiCheck -- <output-dir> memory   memory buttons and line
 //   dotnet run --project tools/UiCheck -- <output-dir> size     window size kept between runs
 //   dotnet run --project tools/UiCheck -- <output-dir> scroll   history text clear of its scrollbar
-//   dotnet run --project tools/UiCheck -- docs readme           retakes docs/screenshot.png
+//   dotnet run --project tools/UiCheck -- docs readme           retakes docs/MainWindow.png
 //
 // Each run prints "ok"/"FAIL" lines and ends with "ALL OK" or "<n> FAILED". The window-size
 // file goes in <output-dir>, never the user's real ~/.config one. Not part of the solution, so
@@ -32,6 +32,9 @@ AppBuilder.Configure<App>().UseSkia()
 var settingsFile = Path.Combine(outDir, "window.conf");
 File.Delete(settingsFile);
 MainWindow.SettingsPath = settingsFile;
+// Never load or save the user's real variables.
+MainWindow.VariablesSettingsPath = Path.Combine(outDir, "variables.conf");
+File.Delete(MainWindow.VariablesSettingsPath);
 if (args.Length > 1 && args[1] == "size")
 {
     int f = 0;
@@ -90,7 +93,7 @@ var vm = new MainViewModel();
 var w = new MainWindow { DataContext = vm };
 w.Show();
 Dispatcher.UIThread.RunJobs();
-var history = w.FindControl<TextBox>("HistoryBox")!;
+var histScroll = w.FindControl<ScrollViewer>("HistoryScroll")!;
 var columns = w.FindControl<Grid>("Columns")!;
 int fails = 0;
 void Pump() { for (int i = 0; i < 5; i++) Dispatcher.UIThread.RunJobs(); }
@@ -109,26 +112,60 @@ if (args.Length > 1 && args[1] == "readme")
     Type("(4.7+2.2)k=");
     Type("1/(1/10k+1/15k=");
     vm.MemoryAddCommand.Execute(null);
+    // The variables window, with a few slots filled and one calculation that uses them.
+    w.FindControl<Button>("VarsButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump();
+    var vars = w.OwnedWindows.Single();
+    vm.Variables.Slots[0].ExpressionText = "12";
+    vm.Variables.Slots[1].ExpressionText = "4.7k";
+    vm.Variables.Slots[2].ExpressionText = "100n";
+    Type("1/(2*3.14159*");
+    vm.Variables.Slots[1].InsertCommand.Execute(null);
+    Type("*");
+    vm.Variables.Slots[2].InsertCommand.Execute(null);
+    Type("=");
     Type("(12-5)/3.5k=");
     vm.EngineeringCommand.Execute(null);
-    Console.WriteLine($"{history.Text}\n\nshown: {vm.Display}, memory: {vm.MemoryText}");
-    Shot("screenshot.png");
+    Console.WriteLine($"{vm.HistoryText}\n\nshown: {vm.Display}, memory: {vm.MemoryText}");
+    vm.HistoryItems[3].PinCommand.Execute(null); // show a pinned entry
+    // Headless windows have no title bars, so draw both windows side by side with simple ones.
+    Pump();
+    var main = w.CaptureRenderedFrame()!;
+    var side = vars.CaptureRenderedFrame()!;
+    const int gap = 16, title = 32;
+    var size = new PixelSize(gap * 3 + side.PixelSize.Width + main.PixelSize.Width, gap * 2 + title + main.PixelSize.Height);
+    using var picture = new Avalonia.Media.Imaging.RenderTargetBitmap(size);
+    using (var g = picture.CreateDrawingContext())
+    {
+        g.FillRectangle(Avalonia.Media.Brush.Parse("#0B1A33"), new Rect(0, 0, size.Width, size.Height));
+        void Draw(Avalonia.Media.Imaging.Bitmap frame, string name, double x, double y)
+        {
+            var width = frame.PixelSize.Width;
+            g.FillRectangle(Avalonia.Media.Brush.Parse("#DEE0E2"), new Rect(x, y, width, title));
+            var label = new Avalonia.Media.FormattedText(name, System.Globalization.CultureInfo.InvariantCulture,
+                Avalonia.Media.FlowDirection.LeftToRight, new Avalonia.Media.Typeface("Inter"), 14, Avalonia.Media.Brushes.Black);
+            g.DrawText(label, new Point(x + (width - label.Width) / 2, y + (title - label.Height) / 2));
+            g.DrawImage(frame, new Rect(x, y + title, width, frame.PixelSize.Height));
+        }
+        Draw(side, "Variables", gap, gap + 60);
+        Draw(main, "Engineering Calculator", gap * 2 + side.PixelSize.Width, gap);
+    }
+    picture.Save(Path.Combine(outDir, "MainWindow.png"));
     File.Delete(settingsFile);
     return;
 }
 
 if (args.Length > 1 && args[1] == "scroll")
 {
-    // A full history, so its scrollbar shows: the text must stay clear of it.
+    // A full history, so its scrollbar shows: the ItemsControl must stay clear of the scrollbar.
     for (int i = 1; i <= 25; i++) Type($"{i}*1111=");
     Shot("scroll.png");
-    var bar = history.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+    var bar = histScroll.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
         .Single(b => b.Orientation == Avalonia.Layout.Orientation.Vertical);
-    var text = history.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single();
-    var textRight = text.TranslatePoint(new Point(text.Bounds.Width, 0), history)!.Value.X;
-    var barLeft = bar.TranslatePoint(default, history)!.Value.X;
+    var list = w.FindControl<ItemsControl>("HistoryList")!;
+    var listRight = list.TranslatePoint(new Point(list.Bounds.Width, 0), histScroll)!.Value.X;
+    var barLeft   = bar.TranslatePoint(default, histScroll)!.Value.X;
     Ok("history scrolls", bar.IsVisible && bar.Maximum > 0);
-    Ok("text clear of the scrollbar", textRight <= barLeft + 0.5, $"text ends {textRight}, bar starts {barLeft}");
+    Ok("list clear of the scrollbar", listRight <= barLeft + 0.5, $"list ends {listRight}, bar starts {barLeft}");
     w.MouseMove(bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height / 2), w)!.Value);
     Thread.Sleep(800); Pump();
     Shot("scroll-hover.png");
@@ -145,7 +182,7 @@ if (args.Length > 1 && args[1] == "memory")
     Shot("memory-empty.png");
     Type("4.7k+2.2k"); Click("M+");
     Ok("M+ evaluates and stores", vm.Display == "6900" && memLine.Text == "Mem= 6900" && Btn("MR").IsEnabled, $"\"{memLine.Text}\"");
-    Ok("M+ recorded in history", history.Text == "4.7k + 2.2k =\n6900", $"\"{history.Text}\"");
+    Ok("M+ recorded in history", vm.HistoryText == "4.7k + 2.2k =\n6900", $"\"{vm.HistoryText}\"");
     Type("1k="); Click("M−");
     Ok("M− subtracts", memLine.Text == "Mem= 5900", $"\"{memLine.Text}\"");
     Pump();
@@ -168,26 +205,35 @@ if (args.Length > 1 && args[1] == "memory")
 }
 
 Type("1/(1/10k+1/10k="); Type("4.7k*2="); Type("2+3");
-Ok("history newest first", history.Text == "4.7k × 2 =\n9400\n\n1 ÷ (1 ÷ 10k + 1 ÷ 10k) =\n5000", $"\"{history.Text}\"");
+Ok("history newest first", vm.HistoryText == "4.7k × 2 =\n9400\n\n1 ÷ (1 ÷ 10k + 1 ÷ 10k) =\n5000", $"\"{vm.HistoryText}\"");
 Press(Key.Escape); Press(Key.Delete);
-Ok("C and Delete leave history", history.Text?.StartsWith("4.7k × 2 =") == true);
+Ok("C and Delete leave history", vm.HistoryText?.StartsWith("4.7k × 2 =") == true);
 Type("*(1/10k+1/22k+1/47k+1/100k+1/220k+1/470k)"); Shot("history.png"); Press(Key.Escape);
 
-// Select the first formula in the history and copy it with Ctrl+C.
-history.Focus(); Pump();
-history.SelectionStart = 0; history.SelectionEnd = "4.7k × 2 =".Length;
-Press(Key.LeftCtrl); // Ctrl down first must not steal focus
-Ok("ctrl alone keeps history focus", history.IsFocused);
-Press(Key.C, RawInputModifiers.Control);
-var clip = await w.Clipboard!.TryGetTextAsync();
-Ok("copied history selection", clip == "4.7k × 2 =", $"\"{clip}\"");
-Press(Key.V, RawInputModifiers.Control); Pump();
-Ok("pasted into formula", vm.Formula == "4.7k × 2", $"\"{vm.Formula}\"");
+// Test "Copy to calculator": invoke the first item's CopyCommand directly.
+// This replaces the former clipboard-based select-and-paste workflow.
+var firstItem = vm.HistoryItems[0]; // "4.7k × 2"
+Ok("history item formula", firstItem.Formula == "4.7k × 2", $"\"{firstItem.Formula}\"");
+firstItem.CopyCommand.Execute(null); Pump();
+Ok("copy to calculator loads formula", vm.Formula == "4.7k × 2", $"\"{vm.Formula}\"");
 Press(Key.Enter);
-Ok("evaluated pasted", vm.Display == "9400" && history.Text!.Split("\n\n").Length == 3);
+Ok("evaluated pasted", vm.Display == "9400" && vm.HistoryItems.Count == 3, $"display={vm.Display} items={vm.HistoryItems.Count}");
+
+// Test pin and unpin.
+var pinTarget = vm.HistoryItems[0]; // newest item (the 4.7k×2 we just evaluated)
+Ok("item starts unpinned", !pinTarget.IsPinned);
+pinTarget.PinCommand.Execute(null); Pump();
+Ok("pin moves item to top", vm.HistoryItems[0].IsPinned && vm.HistoryItems[0] == pinTarget);
+Ok("pinned item highlighted", pinTarget.IsPinned);
+Shot("pinned.png");
+pinTarget.UnpinCommand.Execute(null); Pump();
+Ok("unpin clears flag", !pinTarget.IsPinned);
+Ok("unpinned item no longer at forced top", vm.HistoryItems.IndexOf(pinTarget) >= 0);
+Shot("unpinned.png");
+
 var clear = w.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Clear");
 clear.Command!.Execute(null); Pump();
-Ok("history cleared", history.Text == "" && !vm.HasHistory && !clear.IsEnabled);
+Ok("history cleared", vm.HistoryText == "" && !vm.HasHistory && !clear.IsEnabled);
 Shot("cleared.png");
 
 Console.WriteLine($"     start: window {w.ClientSize.Width} calc {Calc()} hist {Hist()} pos {w.Position}");

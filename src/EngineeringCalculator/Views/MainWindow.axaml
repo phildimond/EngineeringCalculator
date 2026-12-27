@@ -16,15 +16,19 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <!-- The memory box's border: black on the light theme, white on the dark one. -->
+    <!-- Theme-specific brushes used by controls in both light and dark themes. -->
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="MemoryBorderBrush" Color="Black" />
+                    <!-- Memory box border and pinned-item background for the light theme. -->
+                    <SolidColorBrush x:Key="MemoryBorderBrush"    Color="Black"   />
+                    <SolidColorBrush x:Key="PinnedItemBackground" Color="#FFF3CD" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="MemoryBorderBrush" Color="White" />
+                    <!-- Memory box border and pinned-item background for the dark theme. -->
+                    <SolidColorBrush x:Key="MemoryBorderBrush"    Color="White"   />
+                    <SolidColorBrush x:Key="PinnedItemBackground" Color="#2D2300" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -83,32 +87,20 @@
             <Setter Property="CaretBrush" Value="Transparent" />
             <Setter Property="Opacity" Value="0.6" />
         </Style>
-        <!-- History: selectable and copyable, but read-only and with no caret. -->
-        <Style Selector="TextBox#HistoryBox">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CaretBrush" Value="Transparent" />
-        </Style>
-        <!-- A small gap between the text and its scrollbar. -->
-        <Style Selector="TextBox#HistoryBox /template/ TextPresenter#PART_TextPresenter">
-            <Setter Property="Margin" Value="0,0,6,0" />
-        </Style>
-        <!-- The theme keeps the thumb thin however wide the bar is, so widen it too. -->
-        <Style Selector="TextBox#HistoryBox /template/ ScrollViewer /template/ ScrollBar:vertical /template/ Thumb">
-            <Setter Property="Width" Value="12" />
-            <Setter Property="MinWidth" Value="12" />
-        </Style>
-        <Style Selector="TextBox#HistoryBox:pointerover /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="TextBox#HistoryBox:focus /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
+        <!-- Error text in red. -->
         <Style Selector="TextBlock.error">
             <Setter Property="Foreground" Value="#C42B1C" />
+        </Style>
+        <!-- History scrollbar: always wide enough to grab comfortably. -->
+        <Style Selector="ScrollViewer#HistoryScroll /template/ ScrollBar:vertical /template/ Thumb">
+            <Setter Property="Width"    Value="12" />
+            <Setter Property="MinWidth" Value="12" />
+        </Style>
+        <!-- Pinned history item: amber left accent and a subtle warm background tint. -->
+        <Style Selector="Border.pinned">
+            <Setter Property="BorderThickness" Value="3,0,0,0" />
+            <Setter Property="BorderBrush"     Value="#F0A000" />
+            <Setter Property="Background"      Value="{DynamicResource PinnedItemBackground}" />
         </Style>
     </Window.Styles>
 
@@ -159,31 +151,85 @@
                 </Panel>
             </StackPanel>
 
-        <!-- History: only "=" adds to it, and only its own Clear button empties it. -->
+        <!-- History: only "=" adds to it, and only its own Clear button empties it.
+             Right-click any entry for Pin / Unpin / Copy to calculator. -->
         <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,*" Margin="8">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,4,4">
                 <TextBlock Text="History" FontSize="16" Opacity="0.6" VerticalAlignment="Center"
-                           ToolTip.Tip="Select text and press Ctrl+C to copy it, then Ctrl+V in the calculator to reuse it." />
+                           ToolTip.Tip="Right-click any entry to pin it, unpin it, or copy its formula into the calculator." />
                 <Button Grid.Column="1" Content="Clear" Focusable="False"
                         Command="{Binding ClearHistoryCommand}" IsEnabled="{Binding HasHistory}"
-                        ToolTip.Tip="Clear the history. The calculator's C and CE don't touch it." />
+                        ToolTip.Tip="Clear the history (including all pinned entries). The calculator's C and CE don't touch it." />
             </Grid>
-            <TextBox x:Name="HistoryBox" Grid.Row="1"
-                     ScrollViewer.AllowAutoHide="False"
-                     Text="{Binding HistoryText, Mode=OneWay}"
-                     IsReadOnly="True"
-                     IsUndoEnabled="False"
-                     TextWrapping="Wrap"
-                     TextAlignment="Right"
-                     VerticalContentAlignment="Top"
-                     AcceptsReturn="True"
-                     FontSize="15"
-                     PlaceholderText="No calculations yet">
-                <!-- A wide scrollbar, easy to grab. -->
-                <TextBox.Resources>
-                    <x:Double x:Key="ScrollBarSize">24</x:Double>
-                </TextBox.Resources>
-            </TextBox>
+
+            <!-- The history panel: a placeholder when empty, the scrollable list when populated. -->
+            <Panel Grid.Row="1">
+                <TextBlock Text="No calculations yet"
+                           FontSize="15"
+                           Opacity="0.4"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding !HasHistory}" />
+
+                <!-- ScrollViewer instead of a TextBox gives proper layout (no scrollbar overlap)
+                     and lets each item have its own context menu. -->
+                <ScrollViewer x:Name="HistoryScroll"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto"
+                              AllowAutoHide="False"
+                              Focusable="False"
+                              IsVisible="{Binding HasHistory}">
+                    <ScrollViewer.Resources>
+                        <!-- Wide scrollbar — easy to grab. -->
+                        <x:Double x:Key="ScrollBarSize">24</x:Double>
+                    </ScrollViewer.Resources>
+
+                    <ItemsControl x:Name="HistoryList"
+                                  ItemsSource="{Binding HistoryItems}"
+                                  Margin="0,0,6,0"
+                                  Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:CalculationItemViewModel">
+                                <!-- Classes.pinned drives the amber left border and tinted background. -->
+                                <Border Classes.pinned="{Binding IsPinned}"
+                                        Padding="4,3"
+                                        Margin="0,0,0,6">
+                                    <Border.ContextFlyout>
+                                        <MenuFlyout>
+                                            <!-- "Pin this" is shown for unpinned entries; disabled when
+                                                 the 10-pin cap is already full. -->
+                                            <MenuItem Header="Pin this"
+                                                      Command="{Binding PinCommand}"
+                                                      IsEnabled="{Binding CanPin}"
+                                                      IsVisible="{Binding !IsPinned}"
+                                                      ToolTip.Tip="Keep this calculation at the top of the history (max 10 pinned)" />
+                                            <!-- "Unpin this" is shown only for pinned entries. -->
+                                            <MenuItem Header="Unpin this"
+                                                      Command="{Binding UnpinCommand}"
+                                                      IsVisible="{Binding IsPinned}"
+                                                      ToolTip.Tip="Return this calculation to its place in the list" />
+                                            <!-- Copy clears the calculator and loads this formula. -->
+                                            <MenuItem Header="Copy to calculator"
+                                                      Command="{Binding CopyCommand}"
+                                                      ToolTip.Tip="Clear the calculator and load this formula" />
+                                        </MenuFlyout>
+                                    </Border.ContextFlyout>
+
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding FormulaLine}"
+                                                   TextWrapping="Wrap"
+                                                   TextAlignment="Right"
+                                                   FontSize="15" />
+                                        <TextBlock Text="{Binding Result}"
+                                                   TextAlignment="Right"
+                                                   FontSize="15" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Panel>
         </Grid>
 
         <GridSplitter x:Name="Splitter" Grid.Row="1" Grid.Column="1" Width="5"
@@ -225,9 +271,9 @@
                   ColumnDefinitions="*,*,*,*">
 
                 <Button Grid.Row="0" Grid.Column="0" Content="CE" Command="{Binding ClearEntryCommand}" ToolTip.Tip="Clear the number at the cursor (CE)" />
-                <Button Grid.Row="0" Grid.Column="1" Content="C" Command="{Binding ClearCommand}" ToolTip.Tip="Clear all (Esc)" />
-                <Button Grid.Row="0" Grid.Column="2" Content="⌫" Command="{Binding BackspaceCommand}" ToolTip.Tip="Delete before the cursor (Backspace). Delete key deletes after it. After =, edits the formula again." />
-                <Button Grid.Row="0" Grid.Column="3" Content="÷" Classes="op"
+                <Button Grid.Row="0" Grid.Column="1" Content="C"  Command="{Binding ClearCommand}"      ToolTip.Tip="Clear all (Esc)" />
+                <Button Grid.Row="0" Grid.Column="2" Content="⌫"  Command="{Binding BackspaceCommand}"  ToolTip.Tip="Delete before the cursor (Backspace). Delete key deletes after it. After =, edits the formula again." />
+                <Button Grid.Row="0" Grid.Column="3" Content="÷"  Classes="op"
                         Command="{Binding OperatorCommand}" CommandParameter="{x:Static m:Operation.Divide}" />
 
                 <Button Grid.Row="1" Grid.Column="0" Content="7" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="7" />
@@ -248,13 +294,13 @@
                 <Button Grid.Row="3" Grid.Column="3" Content="+" Classes="op"
                         Command="{Binding OperatorCommand}" CommandParameter="{x:Static m:Operation.Add}" />
 
-                <Button Grid.Row="4" Grid.Column="0" Content="±" Command="{Binding ToggleSignCommand}" ToolTip.Tip="Negate the number at the cursor, or its exponent" />
-                <Button Grid.Row="4" Grid.Column="1" Content="0" Classes="digit" Command="{Binding DigitCommand}" CommandParameter="0" />
-                <Button Grid.Row="4" Grid.Column="2" Content="." Command="{Binding DecimalPointCommand}" />
+                <Button Grid.Row="4" Grid.Column="0" Content="±"    Command="{Binding ToggleSignCommand}"  ToolTip.Tip="Negate the number at the cursor, or its exponent" />
+                <Button Grid.Row="4" Grid.Column="1" Content="0"    Classes="digit" Command="{Binding DigitCommand}" CommandParameter="0" />
+                <Button Grid.Row="4" Grid.Column="2" Content="."    Command="{Binding DecimalPointCommand}" />
                 <Button Grid.Row="4" Grid.Column="3" Content="×10ˣ" Command="{Binding ExponentCommand}"
                         ToolTip.Tip="Enter an exponent for scientific notation (E); ± then negates the exponent. After =, switches the result to and from scientific notation." />
 
-                <Button Grid.Row="5" Grid.Column="0" Content="(" Command="{Binding OpenBracketCommand}" ToolTip.Tip="Open bracket. After a number, multiplies: 2(3+4) = 14." />
+                <Button Grid.Row="5" Grid.Column="0" Content="(" Command="{Binding OpenBracketCommand}"  ToolTip.Tip="Open bracket. After a number, multiplies: 2(3+4) = 14." />
                 <Button Grid.Row="5" Grid.Column="1" Content=")" Command="{Binding CloseBracketCommand}" ToolTip.Tip="Close bracket. A prefix after it scales the bracket: (4.7+2.2)k." />
                 <Button Grid.Row="5" Grid.Column="2" Grid.ColumnSpan="2" Content="=" Classes="accent op"
                         Command="{Binding EvaluateCommand}" ToolTip.Tip="Evaluate the formula (Enter). Closes any open brackets." />

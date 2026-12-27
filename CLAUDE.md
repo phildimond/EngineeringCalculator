@@ -12,7 +12,7 @@ chosen deliberately by the owner. Don't "fix" it without asking.
 
 ```
 README.md                            user manual: update it when behaviour changes
-docs/screenshot.png                  the README's picture (retake with UiCheck)
+docs/MainWindow.png                  the README's picture, always with the variables window open (retake with UiCheck)
 EngineeringCalculator.slnx           solution: the app and its tests (not tools/)
 install.sh                           Linux: publish to ~/.local/share/EngineeringCalculator,
                                      add the menu entry and icon (--uninstall removes them)
@@ -89,11 +89,19 @@ Close a running installed copy before `./install.sh` replaces it:
   - CE deletes the number at the cursor.
   - C clears the formula only.
 - **History:**
-  - It lives in the pane on the left, newest first.
-  - It holds at most 25 entries, dropping the oldest, and is not kept between runs.
-  - Only a successful `=` (or M+/M− evaluating) adds to it.
-  - C and CE never touch it; only its own Clear button empties it.
-  - It is read-only, but text can be selected and copied (Ctrl+C), then pasted back (Ctrl+V).
+  - It lives in the pane on the left: pinned entries first (most recently pinned at the top),
+    then unpinned entries, newest first.
+  - At most 25 unpinned entries, dropping the oldest, plus at most 10 pinned ones, which are
+    never dropped. Neither the entries nor the pins are kept between runs.
+  - Only a successful `=` (or M+/M−) adds to it.
+  - C and CE never touch it; only its own Clear button empties it, pinned entries included.
+  - Right-click an entry for:
+    - **Pin this**: moves it to the top and highlights it (amber left border, tinted
+      background). Disabled while 10 are pinned.
+    - **Unpin this**: moves it to the top of the unpinned entries.
+    - **Copy to calculator**: replaces the formula with the entry's formula (no "=" or
+      result). The entry and its pin stay as they are.
+  - Entry text is not selectable; use "Copy to calculator" to reuse a formula.
 - **Paste** (`Engine.Paste`) types the text in as if it were keyed:
   - It keeps the text before the first `=`. If nothing comes before the `=`, it takes the text
     after it, so history entries paste cleanly.
