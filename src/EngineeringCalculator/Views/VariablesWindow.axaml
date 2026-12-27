@@ -57,7 +57,7 @@
     <DockPanel Margin="8">
         <!-- Bottom bar: Clear All -->
         <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-            <TextBlock VerticalAlignment="Center" FontSize="12" Opacity="0.5"
+            <TextBlock VerticalAlignment="Center" FontSize="12" Opacity="0.5" TextWrapping="Wrap" Margin="0,0,8,0"
                        Text="Click [A]–[J] to insert into the formula." />
             <Button Grid.Column="1"
                     Content="Clear All"

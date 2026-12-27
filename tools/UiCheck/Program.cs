@@ -6,6 +6,7 @@
 //   dotnet run --project tools/UiCheck -- <output-dir> memory   memory buttons and line
 //   dotnet run --project tools/UiCheck -- <output-dir> size     window size kept between runs
 //   dotnet run --project tools/UiCheck -- <output-dir> scroll   history text clear of its scrollbar
+//   dotnet run --project tools/UiCheck -- <output-dir> vars     variables window hint not cut off
 //   dotnet run --project tools/UiCheck -- docs readme           retakes docs/MainWindow.png
 //
 // Each run prints "ok"/"FAIL" lines and ends with "ALL OK" or "<n> FAILED". The window-size
@@ -169,6 +170,25 @@ if (args.Length > 1 && args[1] == "scroll")
     w.MouseMove(bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height / 2), w)!.Value);
     Thread.Sleep(800); Pump();
     Shot("scroll-hover.png");
+    Console.WriteLine(fails == 0 ? "ALL OK" : $"{fails} FAILED");
+    return;
+}
+
+if (args.Length > 1 && args[1] == "vars")
+{
+    w.FindControl<Button>("VarsButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump();
+    var vars = w.OwnedWindows.Single();
+    foreach (var (width, name) in new[] { (300.0, "vars.png"), (vars.MinWidth, "vars-narrow.png") })
+    {
+        vars.Width = width; Pump();
+        var hint = vars.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text?.StartsWith("Click [A]") == true);
+        // What the whole text needs, given the width it has if it wraps.
+        var probe = new TextBlock { Text = hint.Text, FontSize = hint.FontSize, FontFamily = hint.FontFamily, TextWrapping = hint.TextWrapping };
+        probe.Measure(new Size(hint.TextWrapping == Avalonia.Media.TextWrapping.NoWrap ? double.PositiveInfinity : hint.Bounds.Width, double.PositiveInfinity));
+        Ok($"hint shown in full at width {width}", probe.DesiredSize.Width <= hint.Bounds.Width + 0.5 && probe.DesiredSize.Height <= hint.Bounds.Height + 0.5,
+            $"needs {probe.DesiredSize}, has {hint.Bounds.Size}");
+        vars.CaptureRenderedFrame()?.Save(Path.Combine(outDir, name));
+    }
     Console.WriteLine(fails == 0 ? "ALL OK" : $"{fails} FAILED");
     return;
 }
