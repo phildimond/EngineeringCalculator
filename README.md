@@ -16,7 +16,9 @@ edit it until it's right, then press `=`.
 - **History** of recent calculations: pin the ones you want to keep, and copy any back to reuse
 - **Memory**, always visible under the result
 
-## Install (Linux)
+## Install
+
+### Linux
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The first build
 downloads the app's libraries from nuget.org.
@@ -37,13 +39,34 @@ To remove it:
 ./install.sh --uninstall
 ```
 
-To run it without installing:
+### Windows
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The first build
+downloads the app's libraries from nuget.org.
+
+From a copy of this repository, in PowerShell:
+
+```powershell
+.\install.ps1
+```
+
+This publishes a self-contained `EngineeringCalculator.exe` to
+`%LOCALAPPDATA%\EngineeringCalculator` and adds **EngineeringCalculator** to the Start Menu.
+Close the calculator and run it again to update.
+
+To remove it:
+
+```powershell
+.\install.ps1 -Uninstall
+```
+
+### Running without installing
 
 ```bash
 dotnet run --project src/EngineeringCalculator
 ```
 
-It is developed and used on Kubuntu (KDE Plasma). There is no Windows or macOS release yet.
+It is developed and used on Kubuntu (KDE Plasma) and Windows 11. There is no macOS release yet.
 
 ## Manual
 

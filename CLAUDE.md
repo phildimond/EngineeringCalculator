@@ -183,5 +183,5 @@ Close a running installed copy before `./install.sh` replaces it:
 ## Possible future work
 
 - ↑/↓ are reserved (swallowed) for recalling history into the formula.
-- A Windows release. Only Linux is released so far; macOS is untested.
+- ~~Windows release~~ — done: `install.ps1`, self-contained `win-x64` single-file `.exe`.
 - Variables window: a **Vars** button on the slot could assign the current result directly.
